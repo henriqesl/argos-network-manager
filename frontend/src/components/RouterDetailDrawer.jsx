@@ -18,6 +18,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -48,6 +49,10 @@ const statusStyles = {
     dot: "bg-slate-400",
   },
 };
+
+const POLLING_REFRESH_INTERVAL_MS = 2_000;
+const POLLING_TRACKING_TIMEOUT_MS = 30_000;
+const POLLING_STATUS_REQUEST_TIMEOUT_MS = 5_000;
 
 
 function localize(
@@ -148,6 +153,13 @@ function formatDateTime(
       timeStyle: "medium",
     },
   ).format(date);
+}
+
+
+function wait(milliseconds) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, milliseconds);
+  });
 }
 
 
@@ -271,6 +283,11 @@ export function RouterDetailDrawer({
   const [isPolling, setIsPolling] =
     useState(false);
 
+  const [pollingFeedback, setPollingFeedback] =
+    useState(null);
+
+  const pollingAttemptRef = useRef(0);
+
   const [isDeactivating, setIsDeactivating] =
     useState(false);
 
@@ -321,14 +338,24 @@ export function RouterDetailDrawer({
       return;
     }
 
+    pollingAttemptRef.current += 1;
     setRouterData(null);
     setIsEditing(false);
     setFieldError(null);
     setActionError(null);
+    setIsPolling(false);
+    setPollingFeedback(null);
     setShowDeactivateConfirmation(false);
 
     loadRouter();
   }, [isOpen, loadRouter]);
+
+
+  useEffect(() => {
+    return () => {
+      pollingAttemptRef.current += 1;
+    };
+  }, [isOpen, routerId]);
 
 
   useEffect(() => {
@@ -446,23 +473,95 @@ export function RouterDetailDrawer({
 
 
   async function handlePolling() {
+    const pollingAttempt =
+      pollingAttemptRef.current + 1;
+
+    pollingAttemptRef.current = pollingAttempt;
+
+    const previousFinishedAt =
+      routerData?.last_poll_finished_at ?? null;
+
     setIsPolling(true);
+    setPollingFeedback("requesting");
     setActionError(null);
 
     try {
+      await monitoringService
+        .triggerRouterPolling(routerId);
+
       if (
-        typeof monitoringService
-          .triggerRouterPolling === "function"
+        pollingAttemptRef.current
+        !== pollingAttempt
       ) {
-        await monitoringService
-          .triggerRouterPolling(routerId);
-      } else {
-        await monitoringService
-          .triggerPolling();
+        return;
       }
 
-      onChanged?.();
+      setPollingFeedback("queued");
+
+      const trackingDeadline =
+        Date.now() + POLLING_TRACKING_TIMEOUT_MS;
+
+      while (Date.now() < trackingDeadline) {
+        await wait(POLLING_REFRESH_INTERVAL_MS);
+
+        if (
+          pollingAttemptRef.current
+          !== pollingAttempt
+        ) {
+          return;
+        }
+
+        const remainingTrackingTime =
+          trackingDeadline - Date.now();
+
+        if (remainingTrackingTime <= 0) {
+          break;
+        }
+
+        try {
+          const refreshedRouter =
+            await routerService.getById(
+              routerId,
+              {
+                timeoutMs: Math.min(
+                  POLLING_STATUS_REQUEST_TIMEOUT_MS,
+                  remainingTrackingTime,
+                ),
+              },
+            );
+
+          if (
+            pollingAttemptRef.current
+            !== pollingAttempt
+          ) {
+            return;
+          }
+
+          const refreshedFinishedAt =
+            refreshedRouter.last_poll_finished_at
+            ?? null;
+
+          if (
+            refreshedFinishedAt
+            && refreshedFinishedAt
+              !== previousFinishedAt
+          ) {
+            setRouterData(refreshedRouter);
+            setEditForm({
+              name: refreshedRouter.name ?? "",
+            });
+            setPollingFeedback("completed");
+            onChanged?.(refreshedRouter);
+            return;
+          }
+        } catch {
+          // Keep tracking until the bounded deadline.
+        }
+      }
+
+      setPollingFeedback("timeout");
     } catch (requestError) {
+      setPollingFeedback(null);
       setActionError(
         requestError?.message
         ?? localize(
@@ -472,7 +571,12 @@ export function RouterDetailDrawer({
         ),
       );
     } finally {
-      setIsPolling(false);
+      if (
+        pollingAttemptRef.current
+        === pollingAttempt
+      ) {
+        setIsPolling(false);
+      }
     }
   }
 
@@ -687,6 +791,52 @@ export function RouterDetailDrawer({
                 </div>
               )}
 
+              {pollingFeedback
+                && pollingFeedback !== "requesting"
+                && (
+                  <div
+                    aria-live="polite"
+                    className={[
+                      "rounded-xl border px-4 py-3",
+                      pollingFeedback === "completed"
+                        ? "border-emerald-400/20 bg-emerald-400/10"
+                        : pollingFeedback === "timeout"
+                          ? "border-amber-400/20 bg-amber-400/10"
+                          : "border-sky-400/20 bg-sky-400/10",
+                    ].join(" ")}
+                  >
+                    <div className="flex items-center gap-3">
+                      {pollingFeedback === "queued" ? (
+                        <LoaderCircle className="size-4 shrink-0 animate-spin text-sky-300" />
+                      ) : pollingFeedback === "completed" ? (
+                        <ShieldCheck className="size-4 shrink-0 text-emerald-300" />
+                      ) : (
+                        <AlertTriangle className="size-4 shrink-0 text-amber-300" />
+                      )}
+
+                      <p className="text-sm text-slate-200">
+                        {pollingFeedback === "queued"
+                          ? localize(
+                            language,
+                            "Coleta solicitada. Aguardando o poller...",
+                            "Poll requested. Waiting for the poller...",
+                          )
+                          : pollingFeedback === "completed"
+                            ? localize(
+                              language,
+                              "Coleta concluída e métricas atualizadas.",
+                              "Poll completed and metrics updated.",
+                            )
+                            : localize(
+                              language,
+                              "A coleta continua agendada, mas a conclusão não foi confirmada a tempo.",
+                              "The poll remains queued, but completion was not confirmed in time.",
+                            )}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
               {routerData.last_error && (
                 <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3">
                   <div className="flex items-start gap-3">
@@ -834,8 +984,12 @@ export function RouterDetailDrawer({
                       {isPolling
                         ? localize(
                           language,
-                          "Solicitando...",
-                          "Requesting...",
+                          pollingFeedback === "queued"
+                            ? "Aguardando coleta..."
+                            : "Solicitando...",
+                          pollingFeedback === "queued"
+                            ? "Waiting for poll..."
+                            : "Requesting...",
                         )
                         : localize(
                           language,

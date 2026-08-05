@@ -49,9 +49,10 @@ export const routerService = {
     return normalizeRouterList(response);
   },
 
-  getById(routerId) {
+  getById(routerId, options = {}) {
     return apiClient.get(
       `/routers/${routerId}`,
+      options,
     );
   },
 
