@@ -8,25 +8,27 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 
+import { useI18n } from "../i18n/useI18n";
+
 
 const navigationItems = [
   {
-    label: "Dashboard",
+    labelKey: "navigation.dashboard",
     icon: LayoutDashboard,
     active: true,
   },
   {
-    label: "Routers",
+    labelKey: "navigation.routers",
     icon: Router,
     active: false,
   },
   {
-    label: "Monitoring",
+    labelKey: "navigation.monitoring",
     icon: Activity,
     active: false,
   },
   {
-    label: "Settings",
+    labelKey: "navigation.settings",
     icon: Settings,
     active: false,
   },
@@ -37,6 +39,8 @@ export function MobileNavigation({
   isOpen,
   onClose,
 }) {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!isOpen) {
       return undefined;
@@ -100,14 +104,14 @@ export function MobileNavigation({
               </p>
 
               <p className="text-xs text-slate-500">
-                MikroTik Fleet Manager
+                {t("navigation.productSubtitle")}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label={t("navigation.close")}
             onClick={onClose}
             className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white/5 hover:text-white"
           >
@@ -121,7 +125,7 @@ export function MobileNavigation({
 
             return (
               <button
-                key={item.label}
+                key={item.labelKey}
                 type="button"
                 onClick={onClose}
                 className={[
@@ -133,7 +137,7 @@ export function MobileNavigation({
                 ].join(" ")}
               >
                 <Icon className="size-4" />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </button>
             );
           })}
@@ -144,13 +148,12 @@ export function MobileNavigation({
             <ShieldCheck className="size-4" />
 
             <span className="text-xs font-semibold uppercase tracking-wider">
-              Secure network
+              {t("navigation.secureNetwork")}
             </span>
           </div>
 
           <p className="mt-2 text-xs leading-5 text-slate-500">
-            Router management is restricted to the
-            private WireGuard network.
+            {t("navigation.secureNetworkDescription")}
           </p>
         </div>
       </aside>

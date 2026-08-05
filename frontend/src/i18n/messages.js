@@ -4,6 +4,12 @@ export const messages = {
     "navigation.routers": "Roteadores",
     "navigation.monitoring": "Monitoramento",
     "navigation.settings": "Configurações",
+    "navigation.close": "Fechar navegação",
+    "navigation.productSubtitle":
+      "Gerenciador de frota MikroTik",
+    "navigation.secureNetwork": "Rede segura",
+    "navigation.secureNetworkDescription":
+      "O gerenciamento dos roteadores é restrito à rede WireGuard privada.",
 
     "dashboard.eyebrow": "Operações de rede",
     "dashboard.title": "Painel da frota",
@@ -55,6 +61,12 @@ export const messages = {
     "navigation.routers": "Routers",
     "navigation.monitoring": "Monitoring",
     "navigation.settings": "Settings",
+    "navigation.close": "Close navigation",
+    "navigation.productSubtitle":
+      "MikroTik Fleet Manager",
+    "navigation.secureNetwork": "Secure network",
+    "navigation.secureNetworkDescription":
+      "Router management is restricted to the private WireGuard network.",
 
     "dashboard.eyebrow": "Network operations",
     "dashboard.title": "Fleet Dashboard",
