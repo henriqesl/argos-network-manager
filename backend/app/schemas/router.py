@@ -179,6 +179,7 @@ class RouterResponse(BaseModel):
 
     last_checked_at: datetime | None
     last_seen_at: datetime | None
+    last_poll_finished_at: datetime | None
     last_error: str | None
 
     created_at: datetime
