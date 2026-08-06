@@ -63,7 +63,7 @@ export function useFleetDashboard({
       ] = await Promise.allSettled([
         routerService.list({
           page: 1,
-          pageSize: 100,
+          pageSize: 500,
         }),
         monitoringService.getStatus(),
       ]);

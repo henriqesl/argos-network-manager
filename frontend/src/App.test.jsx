@@ -31,6 +31,14 @@ vi.mock("./hooks/useFleetDashboard", () => ({
         is_active: true,
         cpu_usage_percent: 12,
       },
+      {
+        id: 8,
+        name: "Disabled Router",
+        management_ip: "10.3.3.8",
+        status: "disabled",
+        is_active: false,
+        cpu_usage_percent: null,
+      },
     ],
     monitoringStatus: {
       polling_mode: "standalone",
@@ -126,6 +134,35 @@ describe("operations workspace", () => {
     expect(localStorage.getItem(
       "argos-refresh-interval-seconds",
     )).toBe("30");
+  });
+
+  it("filters router inventory and reveals disabled records", () => {
+    window.location.hash = "#routers";
+
+    renderApp();
+
+    expect(screen.queryByText("Disabled Router"))
+      .not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", {
+      name: "Mostrar desativados",
+    }));
+
+    expect(screen.getByText("Disabled Router"))
+      .toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", {
+      name: "Filtrar por status",
+    }), {
+      target: {
+        value: "offline",
+      },
+    });
+
+    expect(screen.getByText("Core Router"))
+      .toBeInTheDocument();
+    expect(screen.queryByText("Disabled Router"))
+      .not.toBeInTheDocument();
   });
 
   it("queues fleet polling from the monitoring page", async () => {

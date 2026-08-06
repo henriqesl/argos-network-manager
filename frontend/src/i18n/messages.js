@@ -61,6 +61,9 @@ export const messages = {
     "monitoring.workerId": "Identificador",
     "monitoring.lastCycleStarted": "Último ciclo iniciado",
     "monitoring.lastCycleFinished": "Último ciclo concluído",
+    "monitoring.activityTitle": "Atividade recente",
+    "monitoring.activityDescription":
+      "Timestamps consolidados da frota.",
     "monitoring.seconds": "segundos",
 
     "settings.languageTitle": "Idioma da interface",
@@ -91,6 +94,9 @@ export const messages = {
     "routers.description":
       "Monitore e gerencie seus dispositivos RouterOS.",
     "routers.search": "Pesquisar por nome ou IP",
+    "routers.filterStatus": "Filtrar por status",
+    "routers.allStatuses": "Todos os status",
+    "routers.showInactive": "Mostrar desativados",
     "routers.add": "Adicionar roteador",
     "routers.name": "Roteador",
     "routers.status": "Status",
@@ -114,6 +120,7 @@ export const messages = {
     "status.offline": "Offline",
     "status.error": "Erro",
     "status.unknown": "Desconhecido",
+    "status.disabled": "Desativado",
   },
 
   en: {
@@ -178,6 +185,9 @@ export const messages = {
     "monitoring.workerId": "Identifier",
     "monitoring.lastCycleStarted": "Last cycle started",
     "monitoring.lastCycleFinished": "Last cycle finished",
+    "monitoring.activityTitle": "Recent activity",
+    "monitoring.activityDescription":
+      "Consolidated timestamps for the fleet.",
     "monitoring.seconds": "seconds",
 
     "settings.languageTitle": "Interface language",
@@ -211,6 +221,9 @@ export const messages = {
     "routers.description":
       "Monitor and manage your RouterOS devices.",
     "routers.search": "Search by name or IP",
+    "routers.filterStatus": "Filter by status",
+    "routers.allStatuses": "All statuses",
+    "routers.showInactive": "Show disabled",
     "routers.add": "Add Router",
     "routers.name": "Router",
     "routers.status": "Status",
@@ -234,5 +247,6 @@ export const messages = {
     "status.offline": "Offline",
     "status.error": "Error",
     "status.unknown": "Unknown",
+    "status.disabled": "Disabled",
   },
 };
