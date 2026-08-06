@@ -14,6 +14,7 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * RouterOS API-SSL connection validation
 * Encrypted RouterOS credentials
 * Automatic router polling
+* Persisted polling worker heartbeat
 * Online, offline and error status
 * CPU, memory and uptime monitoring
 * Router registration and editing

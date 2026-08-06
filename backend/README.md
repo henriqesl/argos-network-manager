@@ -9,6 +9,7 @@ FastAPI backend responsible for router registration, monitoring and persistence.
 * Encrypted credentials
 * Management network restrictions
 * Automatic and manual polling
+* Persisted polling worker heartbeat
 * CPU, memory and uptime collection
 * SQLite database
 * Alembic migrations
@@ -48,6 +49,12 @@ Start the API:
 python -m uvicorn app.main:app --reload
 ```
 
+Start the standalone poller in another terminal:
+
+```powershell
+python -m app.workers.poller_main
+```
+
 ## Main Environment Variables
 
 ```env
@@ -63,6 +70,8 @@ ROUTEROS_CA_FILE=certs/routeros-ca.pem
 POLLING_ENABLED=true
 POLL_INTERVAL_SECONDS=60
 MAX_CONCURRENT_ROUTER_CHECKS=10
+POLLER_HEARTBEAT_INTERVAL_SECONDS=10
+POLLER_HEARTBEAT_STALE_SECONDS=30
 ```
 
 Adjust the network values according to the WireGuard deployment.
@@ -87,8 +96,8 @@ python -m pytest
 
 ## Development Notes
 
-The FastAPI API and polling worker currently run in the same process.
-
-Use only one Uvicorn worker during the MVP to avoid running duplicate polling workers.
+The FastAPI API and polling worker run as independent processes.
+The monitoring status endpoint derives worker health from the
+persisted heartbeat rather than API process memory.
 
 Authentication, RBAC, audit logs and production hardening are not included yet.

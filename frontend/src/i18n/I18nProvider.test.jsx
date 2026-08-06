@@ -29,6 +29,9 @@ function LanguageProbe() {
       <span data-testid="navigation-label">
         {t("navigation.routers")}
       </span>
+      <span data-testid="poller-status">
+        {t("poller.running")}
+      </span>
 
       <button
         type="button"
@@ -61,6 +64,8 @@ describe("I18nProvider", () => {
       .toHaveTextContent("pt-BR");
     expect(screen.getByTestId("navigation-label"))
       .toHaveTextContent("Roteadores");
+    expect(screen.getByTestId("poller-status"))
+      .toHaveTextContent("em execução");
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -74,6 +79,8 @@ describe("I18nProvider", () => {
       .toHaveTextContent("en-US");
     expect(screen.getByTestId("navigation-label"))
       .toHaveTextContent("Routers");
+    expect(screen.getByTestId("poller-status"))
+      .toHaveTextContent("running");
     expect(localStorage.getItem("argos-language"))
       .toBe("en");
 

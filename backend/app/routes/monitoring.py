@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import (
@@ -11,6 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.database import get_database_session
+from app.repositories.polling_worker import (
+    PollingWorkerRepository,
+)
 from app.repositories.router import RouterRepository
 from app.schemas.monitoring import (
     MonitoringStatusResponse,
@@ -37,15 +40,29 @@ async def get_monitoring_status(
     """Return database-backed polling scheduler information."""
 
     now = datetime.now(timezone.utc)
-    repository = RouterRepository(session)
+    router_repository = RouterRepository(session)
+    worker_repository = PollingWorkerRepository(session)
 
-    overview = await repository.get_polling_overview(
+    overview = await router_repository.get_polling_overview(
         now=now,
+    )
+    worker = await worker_repository.get_status(
+        stale_before=now - timedelta(
+            seconds=settings.poller_heartbeat_stale_seconds
+        ),
     )
 
     return MonitoringStatusResponse(
         polling_enabled=settings.polling_enabled,
         polling_mode="standalone",
+        worker_status=(
+            worker.state
+            if settings.polling_enabled
+            else "disabled"
+        ),
+        worker_id=worker.worker_id,
+        worker_started_at=worker.started_at,
+        worker_last_heartbeat_at=worker.last_heartbeat_at,
         cycle_in_progress=overview.leased_routers > 0,
         active_routers=overview.active_routers,
         due_routers=overview.due_routers,
