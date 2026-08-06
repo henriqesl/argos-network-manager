@@ -9,9 +9,6 @@ import { monitoringService } from "../services/monitoringService";
 import { routerService } from "../services/routerService";
 
 
-const REFRESH_INTERVAL_MS = 15_000;
-
-
 function getRouterStatus(router) {
   return String(
     router.status
@@ -35,7 +32,9 @@ function getCpuUsage(router) {
 }
 
 
-export function useFleetDashboard() {
+export function useFleetDashboard({
+  refreshIntervalSeconds = 15,
+} = {}) {
   const [routers, setRouters] = useState([]);
   const [monitoringStatus, setMonitoringStatus] =
     useState(null);
@@ -112,13 +111,13 @@ export function useFleetDashboard() {
           silent: true,
         });
       },
-      REFRESH_INTERVAL_MS,
+      refreshIntervalSeconds * 1_000,
     );
 
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [loadDashboard]);
+  }, [loadDashboard, refreshIntervalSeconds]);
 
   const statistics = useMemo(() => {
     const activeRouters = routers.filter(

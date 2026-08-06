@@ -1,0 +1,152 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import App from "./App";
+import { I18nProvider } from "./i18n/I18nProvider";
+import { monitoringService } from "./services/monitoringService";
+
+
+const refresh = vi.fn().mockResolvedValue(undefined);
+
+
+vi.mock("./hooks/useFleetDashboard", () => ({
+  useFleetDashboard: () => ({
+    routers: [
+      {
+        id: 7,
+        name: "Core Router",
+        management_ip: "10.3.3.7",
+        status: "offline",
+        is_active: true,
+        cpu_usage_percent: 12,
+      },
+    ],
+    monitoringStatus: {
+      polling_mode: "standalone",
+      worker_status: "running",
+      cycle_in_progress: false,
+      active_routers: 1,
+      due_routers: 0,
+      leased_routers: 0,
+      poll_interval_seconds: 60,
+      worker_id: "worker:test",
+    },
+    statistics: {
+      total: 1,
+      online: 0,
+      offline: 1,
+      cpuAlerts: 0,
+    },
+    isLoading: false,
+    isRefreshing: false,
+    error: null,
+    lastUpdatedAt: new Date("2026-08-06T00:00:00Z"),
+    refresh,
+  }),
+}));
+
+vi.mock("./services/monitoringService", () => ({
+  monitoringService: {
+    triggerPolling: vi.fn(),
+  },
+}));
+
+
+function renderApp() {
+  return render(
+    <I18nProvider>
+      <App />
+    </I18nProvider>,
+  );
+}
+
+
+describe("operations workspace", () => {
+  beforeEach(() => {
+    window.location.hash = "";
+    refresh.mockClear();
+    monitoringService.triggerPolling.mockReset();
+  });
+
+  it("navigates between functional workspace sections", () => {
+    renderApp();
+
+    expect(screen.getByRole("heading", {
+      name: "Painel da frota",
+    })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Roteadores",
+    }));
+
+    expect(window.location.hash).toBe("#routers");
+    expect(screen.getByRole("heading", {
+      name: "Roteadores gerenciados",
+    })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Monitoramento",
+    }));
+
+    expect(screen.getByRole("heading", {
+      name: "Fila de coleta",
+    })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Configurações",
+    }));
+
+    expect(screen.getByRole("heading", {
+      name: "Idioma da interface",
+    })).toBeInTheDocument();
+  });
+
+  it("persists the selected automatic refresh interval", () => {
+    window.location.hash = "#settings";
+
+    renderApp();
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: {
+        value: "30",
+      },
+    });
+
+    expect(localStorage.getItem(
+      "argos-refresh-interval-seconds",
+    )).toBe("30");
+  });
+
+  it("queues fleet polling from the monitoring page", async () => {
+    window.location.hash = "#monitoring";
+    monitoringService.triggerPolling.mockResolvedValue({
+      queued: 1,
+    });
+
+    renderApp();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Solicitar coleta da frota",
+    }));
+
+    await waitFor(() => {
+      expect(monitoringService.triggerPolling)
+        .toHaveBeenCalledOnce();
+    });
+
+    expect(await screen.findByRole("status"))
+      .toHaveTextContent("1 roteadores colocados na fila");
+    expect(refresh).toHaveBeenCalled();
+  });
+});
