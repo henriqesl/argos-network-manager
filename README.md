@@ -15,6 +15,7 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * Encrypted RouterOS credentials
 * Automatic router polling
 * Persisted polling worker heartbeat
+* Operational workspace with dashboard, router inventory, monitoring and settings
 * Online, offline and error status
 * CPU, memory and uptime monitoring
 * Router registration and editing
@@ -116,6 +117,10 @@ Frontend:
 ```text
 http://localhost:5173
 ```
+
+The workspace uses URL fragments to preserve the active area and
+supports direct access to `#dashboard`, `#routers`, `#monitoring` and
+`#settings`.
 
 ## Tests
 

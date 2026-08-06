@@ -13,30 +13,32 @@ import { useI18n } from "../i18n/useI18n";
 
 const navigationItems = [
   {
+    id: "dashboard",
     labelKey: "navigation.dashboard",
     icon: LayoutDashboard,
-    active: true,
   },
   {
+    id: "routers",
     labelKey: "navigation.routers",
     icon: Router,
-    active: false,
   },
   {
+    id: "monitoring",
     labelKey: "navigation.monitoring",
     icon: Activity,
-    active: false,
   },
   {
+    id: "settings",
     labelKey: "navigation.settings",
     icon: Settings,
-    active: false,
   },
 ];
 
 
 export function MobileNavigation({
+  activeSection,
   isOpen,
+  onNavigate,
   onClose,
 }) {
   const { t } = useI18n();
@@ -127,11 +129,19 @@ export function MobileNavigation({
               <button
                 key={item.labelKey}
                 type="button"
-                onClick={onClose}
+                aria-current={
+                  activeSection === item.id
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => {
+                  onNavigate(item.id);
+                  onClose();
+                }}
                 className={[
                   "flex w-full items-center gap-3 rounded-xl px-3 py-2.5",
                   "text-sm font-medium transition",
-                  item.active
+                  activeSection === item.id
                     ? "bg-emerald-400/10 text-emerald-300"
                     : "text-slate-400 hover:bg-white/5 hover:text-slate-100",
                 ].join(" ")}
