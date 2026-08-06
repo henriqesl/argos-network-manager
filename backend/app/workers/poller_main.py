@@ -11,6 +11,7 @@ from app.db.database import (
     close_database_connection,
 )
 
+from app.workers.heartbeat import PollerHeartbeat
 from app.workers.polling import polling_worker
 from app.services.polling import initialize_polling_schedule
 
@@ -36,16 +37,19 @@ async def run_poller() -> None:
         "Starting ARGOS standalone polling worker."
     )
 
-    initialized_routers = await initialize_polling_schedule()
-
-    logger.info(
-        "Initialized polling schedule for %s router(s).",
-        initialized_routers,
-    )
-
-    polling_worker.start()
+    heartbeat = PollerHeartbeat()
+    await heartbeat.start()
 
     try:
+        initialized_routers = await initialize_polling_schedule()
+
+        logger.info(
+            "Initialized polling schedule for %s router(s).",
+            initialized_routers,
+        )
+
+        polling_worker.start()
+
         # Remain alive until the process receives Ctrl+C or is stopped.
         await asyncio.Future()
     finally:
@@ -53,6 +57,7 @@ async def run_poller() -> None:
             "Stopping ARGOS standalone polling worker."
         )
         await polling_worker.stop()
+        await heartbeat.stop()
         await close_database_connection()
 
 

@@ -839,16 +839,29 @@ function App() {
 
   const pollingMode =
     monitoringStatus?.polling_mode === "standalone"
-      ? localize(
-        language,
-        "independente",
-        "standalone",
-      )
-      : localize(
-        language,
-        "desconhecido",
-        "unknown",
-      );
+      ? t("poller.standalone")
+      : t("poller.unknown");
+
+  const workerStatus =
+    monitoringStatus?.worker_status ?? "unknown";
+
+  const workerStatusLabel =
+    t(`poller.${workerStatus}`);
+
+  const workerStatusStyle = {
+    running:
+      "border-emerald-400/10 bg-emerald-400/5 text-emerald-200",
+    stale:
+      "border-amber-400/15 bg-amber-400/5 text-amber-200",
+    stopped:
+      "border-red-400/15 bg-red-400/5 text-red-200",
+    disabled:
+      "border-slate-400/15 bg-slate-400/5 text-slate-300",
+    unknown:
+      "border-slate-400/15 bg-slate-400/5 text-slate-300",
+  }[workerStatus] ?? (
+    "border-slate-400/15 bg-slate-400/5 text-slate-300"
+  );
 
   return (
     <div className="min-h-screen lg:flex">
@@ -863,21 +876,35 @@ function App() {
 
         <main className="px-5 py-6 md:px-8 md:py-8">
           <div className="mx-auto max-w-7xl">
-            <div className="mb-6 flex flex-col gap-3 rounded-xl border border-emerald-400/10 bg-emerald-400/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2 text-sm text-emerald-200">
+            <div
+              className={[
+                "mb-6 flex flex-col gap-3 rounded-xl border px-4 py-3",
+                "sm:flex-row sm:items-center sm:justify-between",
+                workerStatusStyle,
+              ].join(" ")}
+            >
+              <div className="flex items-center gap-2 text-sm">
                 <Gauge className="size-4 shrink-0" />
 
                 <span>
-                  Polling:{" "}
+                  {t("poller.label")}:{" "}
 
                   <strong>
                     {pollingMode}
 
                     {" · "}
 
-                    {monitoringStatus?.cycle_in_progress
-                      ? t("dashboard.collecting")
-                      : t("dashboard.idle")}
+                    {workerStatusLabel}
+
+                    {workerStatus === "running" && (
+                      <>
+                        {" · "}
+
+                        {monitoringStatus?.cycle_in_progress
+                          ? t("dashboard.collecting")
+                          : t("dashboard.idle")}
+                      </>
+                    )}
                   </strong>
                 </span>
               </div>

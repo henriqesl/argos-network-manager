@@ -18,6 +18,14 @@ export const messages = {
     "dashboard.collecting": "coletando",
     "dashboard.idle": "aguardando",
 
+    "poller.label": "Poller",
+    "poller.standalone": "independente",
+    "poller.running": "em execução",
+    "poller.stale": "sem heartbeat",
+    "poller.stopped": "parado",
+    "poller.disabled": "desativado",
+    "poller.unknown": "desconhecido",
+
     "statistics.total": "Total de roteadores",
     "statistics.totalDescription": "Dispositivos ativos cadastrados",
     "statistics.online": "Online",
@@ -74,6 +82,14 @@ export const messages = {
     "dashboard.waiting": "Waiting for data",
     "dashboard.collecting": "collecting",
     "dashboard.idle": "waiting",
+
+    "poller.label": "Poller",
+    "poller.standalone": "standalone",
+    "poller.running": "running",
+    "poller.stale": "heartbeat stale",
+    "poller.stopped": "stopped",
+    "poller.disabled": "disabled",
+    "poller.unknown": "unknown",
 
     "statistics.total": "Total Routers",
     "statistics.totalDescription":
