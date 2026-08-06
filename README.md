@@ -127,6 +127,7 @@ Frontend:
 
 ```powershell
 cd frontend
+npm test
 npm run lint
 npm run build
 ```
