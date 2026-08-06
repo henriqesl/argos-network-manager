@@ -2,6 +2,8 @@
 
 **MikroTik Fleet Manager**
 
+[![Quality checks](https://github.com/henriqesl/argos-network-manager/actions/workflows/quality-checks.yml/badge.svg?branch=develop)](https://github.com/henriqesl/argos-network-manager/actions/workflows/quality-checks.yml)
+
 ARGOS is a web application for registering and monitoring MikroTik routers through a private WireGuard management network.
 
 The project combines a FastAPI backend, an automatic polling worker and a React dashboard.
@@ -131,6 +133,9 @@ npm test
 npm run lint
 npm run build
 ```
+
+GitHub Actions runs the backend and frontend validations for
+pull requests and pushes targeting `develop` or `main`.
 
 ## Current Status
 
