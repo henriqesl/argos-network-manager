@@ -40,9 +40,10 @@ Start the development server:
 npm run dev
 ```
 
-## Build
+## Validation
 
 ```powershell
+npm test
 npm run lint
 npm run build
 ```
