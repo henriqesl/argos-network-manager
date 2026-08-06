@@ -13,4 +13,10 @@ export const monitoringService = {
       "/monitoring/poll",
     );
   },
+
+  triggerRouterPolling(routerId) {
+    return apiClient.post(
+      `/monitoring/routers/${routerId}/poll`,
+    );
+  },
 };
