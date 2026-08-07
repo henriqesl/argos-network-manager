@@ -139,6 +139,23 @@ The named `argos-data` volume persists SQLite data across container
 recreation. Do not use `docker compose down -v` unless the database is
 intentionally being deleted.
 
+Verify the complete runtime after startup:
+
+```powershell
+.\scripts\check-runtime.ps1
+```
+
+Create a consistent SQLite backup while the stack remains online:
+
+```powershell
+.\scripts\backup-database.ps1
+```
+
+Backups are written to the ignored `backups/` directory. The command uses
+SQLite's online backup operation and verifies the generated database before
+copying it out of the container. Copy backups to storage outside the host as
+part of the deployment's retention policy.
+
 The poller container must be able to route to the WireGuard management
 network. Validate the RouterOS API-SSL path from inside the container:
 
@@ -218,6 +235,7 @@ the Compose model and builds the production images.
 
 * Backend MVP completed
 * Frontend MVP completed
-* Authentication and production deployment pending
+* Standalone polling and production container runtime completed
+* Authentication, authorization and audit logging pending
 
 ARGOS is currently intended for development and private network environments.
