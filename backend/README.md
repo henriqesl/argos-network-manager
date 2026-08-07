@@ -100,4 +100,9 @@ The FastAPI API and polling worker run as independent processes.
 The monitoring status endpoint derives worker health from the
 persisted heartbeat rather than API process memory.
 
+For the container runtime, migrations, API and poller use the same
+backend image but remain separate services. SQLite is stored at
+`/var/lib/argos/argos.db` in a named volume, and the public RouterOS CA
+directory is mounted read-only at `/app/certs`.
+
 Authentication, RBAC, audit logs and production hardening are not included yet.
