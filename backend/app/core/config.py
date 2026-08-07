@@ -3,7 +3,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BACKEND_DIR / ".env"
@@ -95,8 +95,35 @@ class Settings(BaseSettings):
         le=3600,
     )
 
+    poller_heartbeat_interval_seconds: int = Field(
+        default=10,
+        ge=1,
+        le=300,
+    )
+
+    poller_heartbeat_stale_seconds: int = Field(
+        default=30,
+        ge=5,
+        le=900,
+    )
+
     polling_enabled: bool = True
     log_level: str = "INFO"
+
+    @model_validator(mode="after")
+    def validate_poller_heartbeat_window(self) -> "Settings":
+        """Ensure a healthy poller cannot expire between writes."""
+
+        if (
+            self.poller_heartbeat_stale_seconds
+            <= self.poller_heartbeat_interval_seconds
+        ):
+            raise ValueError(
+                "POLLER_HEARTBEAT_STALE_SECONDS must be "
+                "greater than POLLER_HEARTBEAT_INTERVAL_SECONDS."
+            )
+
+        return self
 
 
 @lru_cache

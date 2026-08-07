@@ -20,10 +20,16 @@ function normalizeRouterList(response) {
   return {
     items,
     total: response?.total ?? items.length,
-    page: response?.page ?? 1,
+    page:
+      response?.page
+      ?? Math.floor(
+        (response?.offset ?? 0)
+        / (response?.limit || items.length || 1),
+      ) + 1,
     pageSize:
       response?.page_size
       ?? response?.pageSize
+      ?? response?.limit
       ?? items.length,
   };
 }
@@ -33,15 +39,13 @@ export const routerService = {
   async list({
     page = 1,
     pageSize = 100,
-    includeInactive = false,
   } = {}) {
     const response = await apiClient.get(
       "/routers",
       {
         query: {
-          page,
-          page_size: pageSize,
-          include_inactive: includeInactive,
+          offset: (page - 1) * pageSize,
+          limit: pageSize,
         },
       },
     );

@@ -1,0 +1,109 @@
+name: argos
+
+x-backend-environment: &backend-environment
+  APP_NAME: ${ARGOS_APP_NAME:-ARGOS API}
+  APP_VERSION: ${ARGOS_APP_VERSION:-0.1.0}
+  ENVIRONMENT: ${ARGOS_ENVIRONMENT:-production}
+  DEBUG: ${ARGOS_DEBUG:-false}
+  API_PREFIX: /api
+  DATABASE_URL: sqlite+aiosqlite:////var/lib/argos/argos.db
+  DATABASE_ECHO: ${ARGOS_DATABASE_ECHO:-false}
+  SQLITE_WAL_ENABLED: ${ARGOS_SQLITE_WAL_ENABLED:-true}
+  SQLITE_BUSY_TIMEOUT_MS: ${ARGOS_SQLITE_BUSY_TIMEOUT_MS:-5000}
+  CREDENTIAL_ENCRYPTION_KEY: ${ARGOS_CREDENTIAL_ENCRYPTION_KEY:?Set ARGOS_CREDENTIAL_ENCRYPTION_KEY in .env}
+  MANAGEMENT_NETWORKS: ${ARGOS_MANAGEMENT_NETWORKS:-["10.3.3.0/24"]}
+  ALLOWED_ROUTER_API_PORTS: ${ARGOS_ALLOWED_ROUTER_API_PORTS:-[8729]}
+  ROUTEROS_CA_FILE: /app/certs/routeros-ca.pem
+  ROUTEROS_SOCKET_TIMEOUT_SECONDS: ${ARGOS_ROUTEROS_SOCKET_TIMEOUT_SECONDS:-5}
+  POLLING_ENABLED: ${ARGOS_POLLING_ENABLED:-true}
+  POLL_INTERVAL_SECONDS: ${ARGOS_POLL_INTERVAL_SECONDS:-60}
+  POLL_BATCH_SIZE: ${ARGOS_POLL_BATCH_SIZE:-20}
+  POLL_SCHEDULER_TICK_SECONDS: ${ARGOS_POLL_SCHEDULER_TICK_SECONDS:-1}
+  POLL_LEASE_SECONDS: ${ARGOS_POLL_LEASE_SECONDS:-120}
+  POLL_MAX_BACKOFF_SECONDS: ${ARGOS_POLL_MAX_BACKOFF_SECONDS:-900}
+  POLL_INITIAL_STAGGER_SECONDS: ${ARGOS_POLL_INITIAL_STAGGER_SECONDS:-60}
+  MAX_CONCURRENT_ROUTER_CHECKS: ${ARGOS_MAX_CONCURRENT_ROUTER_CHECKS:-20}
+  POLLER_HEARTBEAT_INTERVAL_SECONDS: ${ARGOS_POLLER_HEARTBEAT_INTERVAL_SECONDS:-10}
+  POLLER_HEARTBEAT_STALE_SECONDS: ${ARGOS_POLLER_HEARTBEAT_STALE_SECONDS:-30}
+  CORS_ORIGINS: ${ARGOS_CORS_ORIGINS:-["http://localhost:8080"]}
+  LOG_LEVEL: ${ARGOS_LOG_LEVEL:-INFO}
+
+x-backend-service: &backend-service
+  image: argos-backend:${ARGOS_IMAGE_TAG:-local}
+  environment: *backend-environment
+  volumes:
+    - argos-data:/var/lib/argos
+    - ./backend/certs:/app/certs:ro
+  networks:
+    - argos
+
+services:
+  migrate:
+    <<: *backend-service
+    build:
+      context: ./backend
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *backend-service
+    command:
+      - python
+      - -m
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${ARGOS_API_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    restart: unless-stopped
+    stop_grace_period: 15s
+
+  poller:
+    <<: *backend-service
+    command: ["python", "-m", "app.workers.poller_main"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "on-failure:5"
+    stop_grace_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${ARGOS_FRONTEND_PORT:-8080}:8080"
+    networks:
+      - argos
+    restart: unless-stopped
+
+volumes:
+  argos-data:
+
+networks:
+  argos:
+    driver: bridge

@@ -1,17 +1,12 @@
 import {
   Activity,
-  Bell,
-  ChevronRight,
   CircleAlert,
   Gauge,
   Languages,
   LayoutDashboard,
-  LoaderCircle,
   Menu,
-  Plus,
   RefreshCw,
   Router,
-  Search,
   Server,
   Settings,
   ShieldCheck,
@@ -24,53 +19,56 @@ import { MobileNavigation } from "./components/MobileNavigation";
 import { RouterDetailDrawer } from "./components/RouterDetailDrawer";
 import { RouterRegistrationModal } from "./components/RouterRegistrationModal";
 import { useFleetDashboard } from "./hooks/useFleetDashboard";
+import { useRefreshPreference } from "./hooks/useRefreshPreference";
+import { useWorkspaceNavigation } from "./hooks/useWorkspaceNavigation";
 import { useI18n } from "./i18n/useI18n";
+import { DashboardPage } from "./pages/DashboardPage";
+import { MonitoringPage } from "./pages/MonitoringPage";
+import { RouterInventoryPage } from "./pages/RouterInventoryPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { getRouterStatus } from "./utils/routerPresentation";
 
 
 const navigationItems = [
   {
+    id: "dashboard",
     labelKey: "navigation.dashboard",
     icon: LayoutDashboard,
-    active: true,
   },
   {
+    id: "routers",
     labelKey: "navigation.routers",
     icon: Router,
-    active: false,
   },
   {
+    id: "monitoring",
     labelKey: "navigation.monitoring",
     icon: Activity,
-    active: false,
   },
   {
+    id: "settings",
     labelKey: "navigation.settings",
     icon: Settings,
-    active: false,
   },
 ];
 
 
-const statusStyles = {
-  online: {
-    badge:
-      "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
-    dot: "bg-emerald-400",
+const pageMetadata = {
+  dashboard: {
+    eyebrowKey: "dashboard.eyebrow",
+    titleKey: "dashboard.title",
   },
-  offline: {
-    badge:
-      "border-red-400/20 bg-red-400/10 text-red-300",
-    dot: "bg-red-400",
+  routers: {
+    eyebrowKey: "pages.routers.eyebrow",
+    titleKey: "pages.routers.title",
   },
-  error: {
-    badge:
-      "border-amber-400/20 bg-amber-400/10 text-amber-300",
-    dot: "bg-amber-400",
+  monitoring: {
+    eyebrowKey: "pages.monitoring.eyebrow",
+    titleKey: "pages.monitoring.title",
   },
-  unknown: {
-    badge:
-      "border-slate-400/20 bg-slate-400/10 text-slate-300",
-    dot: "bg-slate-400",
+  settings: {
+    eyebrowKey: "pages.settings.eyebrow",
+    titleKey: "pages.settings.title",
   },
 };
 
@@ -79,109 +77,6 @@ function localize(language, portuguese, english) {
   return language === "en"
     ? english
     : portuguese;
-}
-
-
-function getRouterStatus(router) {
-  return String(
-    router.status
-      ?? router.current_status
-      ?? "unknown",
-  ).toLowerCase();
-}
-
-
-function getCpuUsage(router) {
-  const value =
-    router.cpu_usage_percent
-    ?? router.cpu_usage
-    ?? null;
-
-  const numericValue = Number(value);
-
-  return Number.isFinite(numericValue)
-    ? numericValue
-    : null;
-}
-
-
-function getMemoryUsage(router) {
-  const value =
-    router.memory_usage_percent
-    ?? router.memory_usage
-    ?? null;
-
-  const numericValue = Number(value);
-
-  return Number.isFinite(numericValue)
-    ? numericValue
-    : null;
-}
-
-
-function formatPercentage(value) {
-  return value === null
-    ? "—"
-    : `${Math.round(value)}%`;
-}
-
-
-function formatUptime(seconds) {
-  const numericSeconds = Number(seconds);
-
-  if (
-    !Number.isFinite(numericSeconds)
-    || numericSeconds < 0
-  ) {
-    return "—";
-  }
-
-  const days = Math.floor(
-    numericSeconds / 86_400,
-  );
-
-  const hours = Math.floor(
-    (numericSeconds % 86_400) / 3_600,
-  );
-
-  const minutes = Math.floor(
-    (numericSeconds % 3_600) / 60,
-  );
-
-  if (days > 0) {
-    return `${days}d ${hours}h`;
-  }
-
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  }
-
-  return `${minutes}m`;
-}
-
-
-function formatDateTime(
-  value,
-  locale,
-  emptyLabel = "—",
-) {
-  if (!value) {
-    return emptyLabel;
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-
-  return new Intl.DateTimeFormat(
-    locale,
-    {
-      dateStyle: "short",
-      timeStyle: "short",
-    },
-  ).format(date);
 }
 
 
@@ -208,7 +103,10 @@ function Brand() {
 }
 
 
-function Sidebar() {
+function Sidebar({
+  activeSection,
+  onNavigate,
+}) {
   const {
     language,
     t,
@@ -228,10 +126,18 @@ function Sidebar() {
             <button
               key={item.labelKey}
               type="button"
+              aria-current={
+                activeSection === item.id
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => {
+                onNavigate(item.id);
+              }}
               className={[
                 "flex w-full items-center gap-3 rounded-xl px-3 py-2.5",
                 "text-sm font-medium transition",
-                item.active
+                activeSection === item.id
                   ? "bg-emerald-400/10 text-emerald-300"
                   : "text-slate-400 hover:bg-white/5 hover:text-slate-100",
               ].join(" ")}
@@ -273,6 +179,8 @@ function Sidebar() {
 
 
 function Header({
+  activeSection,
+  onOpenMonitoring,
   onOpenNavigation,
 }) {
   const {
@@ -280,6 +188,10 @@ function Header({
     setLanguage,
     t,
   } = useI18n();
+
+  const metadata =
+    pageMetadata[activeSection]
+    ?? pageMetadata.dashboard;
 
   return (
     <header className="flex min-h-20 items-center justify-between border-b border-white/5 px-4 sm:px-5 md:px-8">
@@ -299,17 +211,17 @@ function Header({
 
         <div>
           <p className="hidden text-xs font-medium uppercase tracking-[0.18em] text-emerald-400 sm:block">
-            {t("dashboard.eyebrow")}
+            {t(metadata.eyebrowKey)}
           </p>
 
           <h1 className="text-lg font-semibold text-white sm:mt-1 sm:text-xl">
-            {t("dashboard.title")}
+            {t(metadata.titleKey)}
           </h1>
         </div>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
-        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-slate-950/60 p-1">
+        <div className="hidden items-center gap-1 rounded-lg border border-white/10 bg-slate-950/60 p-1 sm:flex">
           <Languages className="ml-1 hidden size-4 text-slate-500 sm:block" />
 
           <button
@@ -349,121 +261,48 @@ function Header({
           type="button"
           aria-label={localize(
             language,
-            "Notificações",
-            "Notifications",
+            "Abrir monitoramento",
+            "Open monitoring",
           )}
+          title={localize(
+            language,
+            "Abrir monitoramento",
+            "Open monitoring",
+          )}
+          onClick={onOpenMonitoring}
           className="flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 transition hover:border-white/20 hover:text-white"
         >
-          <Bell className="size-4" />
+          <Activity className="size-4" />
         </button>
 
-        <div className="hidden items-center gap-3 border-l border-white/10 pl-4 sm:flex">
-          <div className="flex size-9 items-center justify-center rounded-full bg-emerald-400/10 text-sm font-semibold text-emerald-300">
-            HS
-          </div>
-
-          <div className="hidden md:block">
-            <p className="text-sm font-medium text-slate-200">
-              {localize(
-                language,
-                "Administrador",
-                "Administrator",
-              )}
-            </p>
-
-            <p className="text-xs text-slate-500">
-              {localize(
-                language,
-                "Operador ARGOS",
-                "ARGOS Operator",
-              )}
-            </p>
-          </div>
-        </div>
       </div>
     </header>
   );
 }
 
 
-function StatisticCard({
-  label,
-  value,
-  description,
-  icon: Icon,
-}) {
-  return (
-    <article className="rounded-2xl border border-white/[0.07] bg-slate-900/50 p-5 shadow-2xl shadow-black/10">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-slate-400">
-            {label}
-          </p>
-
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-white">
-            {value}
-          </p>
-        </div>
-
-        <div className="flex size-10 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-300">
-          <Icon className="size-5" />
-        </div>
-      </div>
-
-      <p className="mt-4 text-xs text-slate-500">
-        {description}
-      </p>
-    </article>
-  );
-}
-
-
-function StatusBadge({ status }) {
-  const { t } = useI18n();
-
-  const normalizedStatus =
-    statusStyles[status]
-      ? status
-      : "unknown";
-
-  const style =
-    statusStyles[normalizedStatus];
-
-  return (
-    <span
-      className={[
-        "inline-flex items-center gap-2 rounded-full border px-2.5 py-1",
-        "text-xs font-medium",
-        style.badge,
-      ].join(" ")}
-    >
-      <span
-        className={[
-          "size-1.5 rounded-full",
-          style.dot,
-        ].join(" ")}
-      />
-
-      {t(`status.${normalizedStatus}`)}
-    </span>
-  );
-}
-
-
-function LoadingTable() {
+function ErrorBanner({ error }) {
   const { language } = useI18n();
 
-  return (
-    <div className="grid min-h-80 place-items-center p-8">
-      <div className="text-center">
-        <LoaderCircle className="mx-auto size-7 animate-spin text-emerald-400" />
+  if (!error) {
+    return null;
+  }
 
-        <p className="mt-3 text-sm text-slate-500">
+  return (
+    <div className="mb-6 flex items-start gap-3 rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-3">
+      <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-300" />
+
+      <div>
+        <p className="text-sm font-medium text-red-200">
           {localize(
             language,
-            "Carregando frota de roteadores...",
-            "Loading router fleet...",
+            "Não foi possível atualizar todos os dados",
+            "Unable to update all data",
           )}
+        </p>
+
+        <p className="mt-1 text-xs leading-5 text-red-300/70">
+          {error}
         </p>
       </div>
     </div>
@@ -471,79 +310,11 @@ function LoadingTable() {
 }
 
 
-function EmptyRouterTable({
-  hasSearch,
-  onAddRouter,
-}) {
-  const { language } = useI18n();
-
-  return (
-    <div className="grid min-h-80 place-items-center p-8 text-center">
-      <div className="max-w-sm">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-white/[0.07] bg-white/[0.03]">
-          {hasSearch ? (
-            <Search className="size-6 text-slate-500" />
-          ) : (
-            <Router className="size-6 text-slate-500" />
-          )}
-        </div>
-
-        <h3 className="mt-5 font-semibold text-slate-200">
-          {hasSearch
-            ? localize(
-              language,
-              "Nenhum roteador encontrado",
-              "No matching routers",
-            )
-            : localize(
-              language,
-              "Nenhum roteador cadastrado",
-              "No routers registered",
-            )}
-        </h3>
-
-        <p className="mt-2 text-sm leading-6 text-slate-500">
-          {hasSearch
-            ? localize(
-              language,
-              "Tente pesquisar por outro nome, endereço IP, modelo ou identidade.",
-              "Try searching by another name, IP address, model or identity.",
-            )
-            : localize(
-              language,
-              "Adicione seu primeiro roteador MikroTik para começar a monitorar conectividade, CPU, memória e tempo de atividade.",
-              "Add your first MikroTik router to begin monitoring connectivity, CPU, memory and uptime.",
-            )}
-        </p>
-
-        {!hasSearch && (
-          <button
-            type="button"
-            onClick={onAddRouter}
-            className="mx-auto mt-5 flex items-center gap-1 text-sm font-medium text-emerald-400 transition hover:text-emerald-300"
-          >
-            {localize(
-              language,
-              "Cadastrar roteador",
-              "Register a router",
-            )}
-
-            <ChevronRight className="size-4" />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-
-function RouterTable({
-  routers,
-  isLoading,
-  search,
-  setSearch,
-  onAddRouter,
-  onSelectRouter,
+function WorkerBanner({
+  isRefreshing,
+  lastUpdatedAt,
+  monitoringStatus,
+  onRefresh,
 }) {
   const {
     language,
@@ -551,209 +322,107 @@ function RouterTable({
     t,
   } = useI18n();
 
+  const pollingMode =
+    monitoringStatus?.polling_mode === "standalone"
+      ? t("poller.standalone")
+      : t("poller.unknown");
+
+  const workerStatus =
+    monitoringStatus?.worker_status ?? "unknown";
+
+  const workerStatusStyle = {
+    running:
+      "border-emerald-400/10 bg-emerald-400/5 text-emerald-200",
+    stale:
+      "border-amber-400/15 bg-amber-400/5 text-amber-200",
+    stopped:
+      "border-red-400/15 bg-red-400/5 text-red-200",
+    disabled:
+      "border-slate-400/15 bg-slate-400/5 text-slate-300",
+    unknown:
+      "border-slate-400/15 bg-slate-400/5 text-slate-300",
+  }[workerStatus] ?? (
+    "border-slate-400/15 bg-slate-400/5 text-slate-300"
+  );
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-slate-900/40">
-      <div className="flex flex-col gap-4 border-b border-white/[0.06] p-5 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="font-semibold text-white">
-            {t("routers.title")}
-          </h2>
+    <div
+      className={[
+        "mb-6 flex flex-col gap-3 rounded-lg border px-4 py-3",
+        "sm:flex-row sm:items-center sm:justify-between",
+        workerStatusStyle,
+      ].join(" ")}
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        <Gauge className="size-4 shrink-0" />
 
-          <p className="mt-1 text-sm text-slate-500">
-            {t("routers.description")}
-          </p>
-        </div>
+        <span className="min-w-0 break-words">
+          {t("poller.label")}: {" "}
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <label className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+          <strong>
+            {pollingMode}
+            {" · "}
+            {t(`poller.${workerStatus}`)}
 
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-              }}
-              placeholder={t("routers.search")}
-              className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-emerald-400/40 sm:w-64"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={onAddRouter}
-            className="flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
-          >
-            <Plus className="size-4" />
-
-            {t("routers.add")}
-          </button>
-        </div>
+            {workerStatus === "running" && (
+              <>
+                {" · "}
+                {monitoringStatus?.cycle_in_progress
+                  ? t("dashboard.collecting")
+                  : t("dashboard.idle")}
+              </>
+            )}
+          </strong>
+        </span>
       </div>
 
-      {isLoading ? (
-        <LoadingTable />
-      ) : routers.length === 0 ? (
-        <EmptyRouterTable
-          hasSearch={search.trim().length > 0}
-          onAddRouter={onAddRouter}
-        />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-left">
-            <thead className="border-b border-white/[0.06] bg-slate-950/30">
-              <tr className="text-xs uppercase tracking-wider text-slate-500">
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.name")}
-                </th>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-xs text-slate-500">
+          {lastUpdatedAt
+            ? `${localize(
+              language,
+              "Atualizado às",
+              "Updated at",
+            )} ${lastUpdatedAt.toLocaleTimeString(locale)}`
+            : t("dashboard.waiting")}
+        </span>
 
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.status")}
-                </th>
-
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.model")}
-                </th>
-
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.cpu")}
-                </th>
-
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.memory")}
-                </th>
-
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.uptime")}
-                </th>
-
-                <th className="px-5 py-3 font-medium">
-                  {t("routers.lastCheck")}
-                </th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-white/[0.05]">
-              {routers.map((routerItem) => {
-                const status =
-                  getRouterStatus(routerItem);
-
-                const cpuUsage =
-                  getCpuUsage(routerItem);
-
-                const memoryUsage =
-                  getMemoryUsage(routerItem);
-
-                return (
-                  <tr
-                    key={routerItem.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={localize(
-                      language,
-                      `Abrir detalhes de ${routerItem.name}`,
-                      `Open details for ${routerItem.name}`,
-                    )}
-                    onClick={() => {
-                      onSelectRouter(routerItem.id);
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter"
-                        || event.key === " "
-                      ) {
-                        event.preventDefault();
-
-                        onSelectRouter(
-                          routerItem.id,
-                        );
-                      }
-                    }}
-                    className="cursor-pointer transition hover:bg-white/[0.04] focus:bg-white/[0.04] focus:outline-none"
-                  >
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.03]">
-                          <Router className="size-4 text-slate-400" />
-                        </div>
-
-                        <div>
-                          <p className="text-sm font-medium text-slate-200">
-                            {routerItem.name}
-                          </p>
-
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            {routerItem.management_ip}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <StatusBadge status={status} />
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <p className="text-sm text-slate-300">
-                        {routerItem.model ?? "—"}
-                      </p>
-
-                      <p className="mt-0.5 text-xs text-slate-600">
-                        {routerItem.routeros_version
-                          ?? routerItem.identity
-                          ?? localize(
-                            language,
-                            "Sem dados do dispositivo",
-                            "No device data",
-                          )}
-                      </p>
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-slate-300">
-                      {formatPercentage(cpuUsage)}
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-slate-300">
-                      {formatPercentage(memoryUsage)}
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-slate-300">
-                      {formatUptime(
-                        routerItem.uptime_seconds,
-                      )}
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-slate-400">
-                      {formatDateTime(
-                        routerItem.last_checked_at,
-                        locale,
-                        localize(
-                          language,
-                          "Nunca",
-                          "Never",
-                        ),
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+        <button
+          type="button"
+          disabled={isRefreshing}
+          onClick={onRefresh}
+          title={t("dashboard.refresh")}
+          className="flex size-8 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition hover:border-white/20 hover:text-white disabled:opacity-50"
+        >
+          <RefreshCw
+            className={[
+              "size-3.5",
+              isRefreshing ? "animate-spin" : "",
+            ].join(" ")}
+          />
+        </button>
+      </div>
+    </div>
   );
 }
 
 
 function App() {
+  const { t } = useI18n();
   const {
-    language,
-    locale,
-    t,
-  } = useI18n();
+    activeSection,
+    navigate,
+  } = useWorkspaceNavigation();
+  const {
+    refreshIntervalSeconds,
+    setRefreshIntervalSeconds,
+  } = useRefreshPreference();
 
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] =
+    useState("all");
+  const [showInactive, setShowInactive] =
+    useState(false);
 
   const [
     isMobileNavigationOpen,
@@ -779,17 +448,35 @@ function App() {
     error,
     lastUpdatedAt,
     refresh,
-  } = useFleetDashboard();
+  } = useFleetDashboard({
+    refreshIntervalSeconds,
+  });
 
   const filteredRouters = useMemo(() => {
     const normalizedSearch =
       search.trim().toLowerCase();
 
-    if (!normalizedSearch) {
-      return routers;
-    }
-
     return routers.filter((routerItem) => {
+      if (
+        !showInactive
+        && routerItem.is_active === false
+      ) {
+        return false;
+      }
+
+      const routerStatus = getRouterStatus(routerItem);
+
+      if (
+        statusFilter !== "all"
+        && routerStatus !== statusFilter
+      ) {
+        return false;
+      }
+
+      if (!normalizedSearch) {
+        return true;
+      }
+
       const searchableValues = [
         routerItem.name,
         routerItem.management_ip,
@@ -804,7 +491,12 @@ function App() {
             .includes(normalizedSearch),
       );
     });
-  }, [routers, search]);
+  }, [
+    routers,
+    search,
+    showInactive,
+    statusFilter,
+  ]);
 
   const statisticCards = [
     {
@@ -837,25 +529,19 @@ function App() {
     },
   ];
 
-  const pollingMode =
-    monitoringStatus?.polling_mode === "standalone"
-      ? localize(
-        language,
-        "independente",
-        "standalone",
-      )
-      : localize(
-        language,
-        "desconhecido",
-        "unknown",
-      );
-
   return (
     <div className="min-h-screen lg:flex">
-      <Sidebar />
+      <Sidebar
+        activeSection={activeSection}
+        onNavigate={navigate}
+      />
 
       <div className="min-w-0 flex-1">
         <Header
+          activeSection={activeSection}
+          onOpenMonitoring={() => {
+            navigate("monitoring");
+          }}
           onOpenNavigation={() => {
             setIsMobileNavigationOpen(true);
           }}
@@ -863,91 +549,32 @@ function App() {
 
         <main className="px-5 py-6 md:px-8 md:py-8">
           <div className="mx-auto max-w-7xl">
-            <div className="mb-6 flex flex-col gap-3 rounded-xl border border-emerald-400/10 bg-emerald-400/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2 text-sm text-emerald-200">
-                <Gauge className="size-4 shrink-0" />
+            <WorkerBanner
+              isRefreshing={isRefreshing}
+              lastUpdatedAt={lastUpdatedAt}
+              monitoringStatus={monitoringStatus}
+              onRefresh={() => {
+                refresh({ silent: true });
+              }}
+            />
 
-                <span>
-                  Polling:{" "}
+            <ErrorBanner error={error} />
 
-                  <strong>
-                    {pollingMode}
-
-                    {" · "}
-
-                    {monitoringStatus?.cycle_in_progress
-                      ? t("dashboard.collecting")
-                      : t("dashboard.idle")}
-                  </strong>
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-500">
-                  {lastUpdatedAt
-                    ? `${localize(
-                      language,
-                      "Atualizado às",
-                      "Updated at",
-                    )} ${lastUpdatedAt.toLocaleTimeString(
-                      locale,
-                    )}`
-                    : t("dashboard.waiting")}
-                </span>
-
-                <button
-                  type="button"
-                  disabled={isRefreshing}
-                  onClick={() => {
-                    refresh();
-                  }}
-                  className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={[
-                      "size-3.5",
-                      isRefreshing
-                        ? "animate-spin"
-                        : "",
-                    ].join(" ")}
-                  />
-
-                  {t("dashboard.refresh")}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3">
-                <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-300" />
-
-                <div>
-                  <p className="text-sm font-medium text-red-200">
-                    {localize(
-                      language,
-                      "Não foi possível atualizar todos os dados do painel",
-                      "Unable to update all dashboard data",
-                    )}
-                  </p>
-
-                  <p className="mt-1 text-xs leading-5 text-red-300/70">
-                    {error}
-                  </p>
-                </div>
-              </div>
+            {activeSection === "dashboard" && (
+              <DashboardPage
+                isLoading={isLoading}
+                onNavigate={navigate}
+                onSelectRouter={(routerId) => {
+                  setSelectedRouterId(routerId);
+                }}
+                routers={routers}
+                statisticCards={statisticCards}
+                statistics={statistics}
+              />
             )}
 
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {statisticCards.map((statistic) => (
-                <StatisticCard
-                  key={statistic.label}
-                  {...statistic}
-                />
-              ))}
-            </section>
-
-            <div className="mt-6">
-              <RouterTable
+            {activeSection === "routers" && (
+              <RouterInventoryPage
                 routers={filteredRouters}
                 isLoading={isLoading}
                 search={search}
@@ -958,14 +585,37 @@ function App() {
                 onSelectRouter={(routerId) => {
                   setSelectedRouterId(routerId);
                 }}
+                setShowInactive={setShowInactive}
+                setStatusFilter={setStatusFilter}
+                showInactive={showInactive}
+                statusFilter={statusFilter}
               />
-            </div>
+            )}
+
+            {activeSection === "monitoring" && (
+              <MonitoringPage
+                monitoringStatus={monitoringStatus}
+                onRefresh={() => {
+                  return refresh({ silent: true });
+                }}
+              />
+            )}
+
+            {activeSection === "settings" && (
+              <SettingsPage
+                monitoringStatus={monitoringStatus}
+                refreshIntervalSeconds={refreshIntervalSeconds}
+                setRefreshIntervalSeconds={setRefreshIntervalSeconds}
+              />
+            )}
           </div>
         </main>
       </div>
 
       <MobileNavigation
+        activeSection={activeSection}
         isOpen={isMobileNavigationOpen}
+        onNavigate={navigate}
         onClose={() => {
           setIsMobileNavigationOpen(false);
         }}
