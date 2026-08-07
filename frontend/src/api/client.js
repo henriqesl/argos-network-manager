@@ -24,6 +24,7 @@ function buildUrl(path, query) {
 
   const url = new URL(
     `${API_BASE_URL}${normalizedPath}`,
+    window.location.origin,
   );
 
   if (query) {
