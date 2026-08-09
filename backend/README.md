@@ -14,6 +14,7 @@ FastAPI backend responsible for router registration, monitoring and persistence.
 * Revocable browser sessions and CSRF protection
 * Viewer, operator and administrator authorization
 * Administrator account management
+* Append-only security and operational audit events
 * CPU, memory and uptime collection
 * SQLite database
 * Alembic migrations
@@ -119,6 +120,21 @@ opaque `HttpOnly` session cookie and a separate double-submit CSRF cookie.
 See [Authentication and Access Control](../docs/AUTHENTICATION.md) for the
 complete operational guidance.
 
+## Audit History
+
+Security and operational actions are recorded in `audit_events` in the same
+database transaction as the affected change. Only administrators can query
+`GET /api/audit`; there are no API operations for changing or deleting audit
+records.
+
+Recorded events include successful and failed logins, logout, account changes,
+router registration and updates, deactivation, and polling requests. Metadata
+is allowlisted at each call site, and repository validation rejects keys that
+could contain passwords, credentials, secrets or tokens.
+
+See [Audit History](../docs/AUDIT.md) for event fields, filtering and retention
+considerations.
+
 ## RouterOS Certificate
 
 Place the trusted public CA certificate at:
@@ -148,5 +164,6 @@ backend image but remain separate services. SQLite is stored at
 `/var/lib/argos/argos.db` in a named volume, and the public RouterOS CA
 directory is mounted read-only at `/app/certs`.
 
-Authentication and RBAC are included. Audit logging, external identity
-providers and distributed login rate limiting are not included yet.
+Authentication, RBAC and audit logging are included. External identity
+providers, automated audit retention and distributed login rate limiting are
+not included yet.

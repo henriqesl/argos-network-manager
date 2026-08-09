@@ -2,6 +2,7 @@ import {
   Activity,
   LayoutDashboard,
   Router,
+  ScrollText,
   Settings,
   ShieldCheck,
   X,
@@ -28,6 +29,12 @@ const navigationItems = [
     icon: Activity,
   },
   {
+    id: "audit",
+    labelKey: "navigation.audit",
+    icon: ScrollText,
+    administratorOnly: true,
+  },
+  {
     id: "settings",
     labelKey: "navigation.settings",
     icon: Settings,
@@ -37,6 +44,7 @@ const navigationItems = [
 
 export function MobileNavigation({
   activeSection,
+  canViewAudit,
   isOpen,
   onNavigate,
   onClose,
@@ -122,7 +130,9 @@ export function MobileNavigation({
         </header>
 
         <nav className="mt-10 space-y-1">
-          {navigationItems.map((item) => {
+          {navigationItems.filter((item) => (
+            !item.administratorOnly || canViewAudit
+          )).map((item) => {
             const Icon = item.icon;
 
             return (

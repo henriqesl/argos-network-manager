@@ -332,3 +332,58 @@ async def test_non_administrator_cannot_list_users(
     response = await client.get("/api/users")
 
     assert response.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_only_administrator_can_query_filtered_audit_history(
+    auth_client: tuple[
+        httpx.AsyncClient,
+        async_sessionmaker[AsyncSession],
+    ],
+) -> None:
+    client, session_factory = auth_client
+    await create_user(
+        session_factory,
+        username="operator",
+        role=UserRole.OPERATOR,
+    )
+    await create_user(
+        session_factory,
+        username="administrator",
+        role=UserRole.ADMINISTRATOR,
+    )
+
+    await log_in(client, "operator")
+    assert (await client.get("/api/audit")).status_code == 403
+
+    client.cookies.clear()
+    await log_in(client, "administrator")
+    response = await client.get(
+        "/api/audit",
+        params={
+            "event_type": "login_succeeded",
+            "outcome": "success",
+            "limit": 20,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 2
+    assert payload["offset"] == 0
+    assert payload["limit"] == 20
+    assert {
+        event["actor_username"]
+        for event in payload["items"]
+    } == {"operator", "administrator"}
+    assert all(
+        event["event_type"] == "login_succeeded"
+        for event in payload["items"]
+    )
+    assert "correct horse battery staple" not in response.text
+
+    invalid_filter = await client.get(
+        "/api/audit",
+        params={"event_type": "not-an-event"},
+    )
+    assert invalid_filter.status_code == 422

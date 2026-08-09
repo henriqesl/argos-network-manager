@@ -5,17 +5,22 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Request,
     status,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.auth.dependencies import (
+    AuthContext,
     require_csrf_token,
     require_operator,
     require_viewer,
 )
+from app.core.config import settings
+from app.core.request_context import get_request_source_ip
 from app.db.database import get_database_session
+from app.models.audit import AuditEventType
+from app.repositories.audit import AuditRepository
 from app.repositories.polling_worker import (
     PollingWorkerRepository,
 )
@@ -89,6 +94,8 @@ async def get_monitoring_status(
     ],
 )
 async def request_fleet_polling(
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_operator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -101,6 +108,14 @@ async def request_fleet_polling(
 
     queued = await repository.queue_all_active_routers(
         now=requested_at,
+    )
+
+    await AuditRepository(session).record_event(
+        event_type=AuditEventType.POLL_REQUESTED,
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="fleet",
+        details={"scope": "fleet", "queued": queued},
     )
 
     await session.commit()
@@ -122,6 +137,8 @@ async def request_fleet_polling(
 )
 async def request_router_polling(
     router_id: int,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_operator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -154,6 +171,15 @@ async def request_router_polling(
             status_code=status.HTTP_409_CONFLICT,
             detail="The router is already being polled.",
         )
+
+    await AuditRepository(session).record_event(
+        event_type=AuditEventType.POLL_REQUESTED,
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="router",
+        target_id=router_id,
+        details={"scope": "router", "queued": 1},
+    )
 
     await session.commit()
 

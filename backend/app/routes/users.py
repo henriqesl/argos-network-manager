@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,8 +11,11 @@ from app.auth.dependencies import (
     require_csrf_token,
 )
 from app.core.passwords import hash_password
+from app.core.request_context import get_request_source_ip
 from app.db.database import get_database_session
+from app.models.audit import AuditEventType
 from app.models.user import UserRole
+from app.repositories.audit import AuditRepository
 from app.repositories.user import UserRepository
 from app.repositories.user_session import UserSessionRepository
 from app.schemas.auth import UserCreate, UserResponse, UserUpdate
@@ -45,6 +48,8 @@ async def list_users(
 )
 async def create_user(
     payload: UserCreate,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     database_session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -69,6 +74,15 @@ async def create_user(
             ),
             role=payload.role,
         )
+        await AuditRepository(database_session).record_event(
+            event_type=AuditEventType.USER_CREATED,
+            actor=context.user,
+            source_ip=get_request_source_ip(request),
+            target_type="user",
+            target_id=user.id,
+            target_label=user.username,
+            details={"role": payload.role.value},
+        )
         await database_session.commit()
         await database_session.refresh(user)
     except IntegrityError as error:
@@ -89,6 +103,7 @@ async def create_user(
 async def update_user(
     user_id: int,
     payload: UserUpdate,
+    request: Request,
     context: Annotated[AuthContext, Depends(require_administrator)],
     database_session: Annotated[
         AsyncSession,
@@ -146,6 +161,9 @@ async def update_user(
             detail="At least one active administrator is required.",
         )
 
+    changed_fields = sorted(updates)
+    previous_role = user.role
+    previous_active = user.is_active
     password = updates.pop("password", None)
     role = updates.get("role")
 
@@ -164,6 +182,22 @@ async def update_user(
             user_id=user.id,
             revoked_at=datetime.now(timezone.utc),
         )
+
+    await AuditRepository(database_session).record_event(
+        event_type=AuditEventType.USER_UPDATED,
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="user",
+        target_id=user.id,
+        target_label=user.username,
+        details={
+            "changed_fields": changed_fields,
+            "role_before": previous_role,
+            "role_after": user.role,
+            "active_before": previous_active,
+            "active_after": user.is_active,
+        },
+    )
 
     await database_session.commit()
     await database_session.refresh(user)

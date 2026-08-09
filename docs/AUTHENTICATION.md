@@ -93,5 +93,6 @@ bootstrap command with a new username, sign in with that recovery account and
 reset or deactivate the inaccessible accounts. The bootstrap command refuses
 to overwrite an existing username.
 
-Audit logging and integration with an external identity provider remain future
-work. They are separate from the current session and role enforcement.
+Security and operational events are available to administrators in the Audit
+area. See [Audit History](./AUDIT.md). Integration with an external identity
+provider remains future work.

@@ -9,13 +9,14 @@ import {
   Menu,
   RefreshCw,
   Router,
+  ScrollText,
   Server,
   Settings,
   ShieldCheck,
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { MobileNavigation } from "./components/MobileNavigation";
 import { LoginPage } from "./components/LoginPage";
@@ -26,6 +27,7 @@ import { useRefreshPreference } from "./hooks/useRefreshPreference";
 import { useWorkspaceNavigation } from "./hooks/useWorkspaceNavigation";
 import { useI18n } from "./i18n/useI18n";
 import { DashboardPage } from "./pages/DashboardPage";
+import { AuditPage } from "./pages/AuditPage";
 import { MonitoringPage } from "./pages/MonitoringPage";
 import { RouterInventoryPage } from "./pages/RouterInventoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -50,6 +52,12 @@ const navigationItems = [
     icon: Activity,
   },
   {
+    id: "audit",
+    labelKey: "navigation.audit",
+    icon: ScrollText,
+    administratorOnly: true,
+  },
+  {
     id: "settings",
     labelKey: "navigation.settings",
     icon: Settings,
@@ -69,6 +77,10 @@ const pageMetadata = {
   monitoring: {
     eyebrowKey: "pages.monitoring.eyebrow",
     titleKey: "pages.monitoring.title",
+  },
+  audit: {
+    eyebrowKey: "pages.audit.eyebrow",
+    titleKey: "pages.audit.title",
   },
   settings: {
     eyebrowKey: "pages.settings.eyebrow",
@@ -109,6 +121,7 @@ function Brand() {
 
 function Sidebar({
   activeSection,
+  canViewAudit,
   onNavigate,
 }) {
   const {
@@ -123,7 +136,9 @@ function Sidebar({
       </div>
 
       <nav className="mt-10 space-y-1">
-        {navigationItems.map((item) => {
+        {navigationItems.filter((item) => (
+          !item.administratorOnly || canViewAudit
+        )).map((item) => {
           const Icon = item.icon;
 
           return (
@@ -530,6 +545,12 @@ function OperationsWorkspace({ user, onLogout }) {
   const canManageRouters =
     user.role === "administrator";
 
+  useEffect(() => {
+    if (activeSection === "audit" && !canManageRouters) {
+      navigate("dashboard");
+    }
+  }, [activeSection, canManageRouters, navigate]);
+
   const statisticCards = [
     {
       label: t("statistics.total"),
@@ -565,6 +586,7 @@ function OperationsWorkspace({ user, onLogout }) {
     <div className="min-h-screen lg:flex">
       <Sidebar
         activeSection={activeSection}
+        canViewAudit={canManageRouters}
         onNavigate={navigate}
       />
 
@@ -637,6 +659,10 @@ function OperationsWorkspace({ user, onLogout }) {
               />
             )}
 
+            {activeSection === "audit" && canManageRouters && (
+              <AuditPage />
+            )}
+
             {activeSection === "settings" && (
               <SettingsPage
                 currentUser={user}
@@ -651,6 +677,7 @@ function OperationsWorkspace({ user, onLogout }) {
 
       <MobileNavigation
         activeSection={activeSection}
+        canViewAudit={canManageRouters}
         isOpen={isMobileNavigationOpen}
         onNavigate={navigate}
         onClose={() => {
