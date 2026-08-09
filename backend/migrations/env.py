@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.db.database import Base
 from app.models.polling_worker import PollingWorkerRecord
 from app.models.router import Router
+from app.models.user import User, UserSession
 
 config = context.config
 

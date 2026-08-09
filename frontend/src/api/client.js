@@ -1,5 +1,8 @@
-const DEFAULT_API_URL = "http://127.0.0.1:8000/api";
+const DEFAULT_API_URL = "/api";
 const DEFAULT_TIMEOUT_MS = 15_000;
+export const UNAUTHORIZED_EVENT = "argos:unauthorized";
+const CSRF_COOKIE_NAME = "argos_csrf";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export const API_BASE_URL = (
   import.meta.env.VITE_API_URL || DEFAULT_API_URL
@@ -40,6 +43,19 @@ function buildUrl(path, query) {
   }
 
   return url;
+}
+
+
+function getCookie(name) {
+  const prefix = `${encodeURIComponent(name)}=`;
+  const cookie = document.cookie
+    .split(";")
+    .map((item) => item.trim())
+    .find((item) => item.startsWith(prefix));
+
+  return cookie
+    ? decodeURIComponent(cookie.slice(prefix.length))
+    : null;
 }
 
 
@@ -140,6 +156,7 @@ export async function apiRequest(
   }, timeoutMs);
 
   const requestHeaders = new Headers(headers);
+  const normalizedMethod = method.toUpperCase();
 
   if (body !== undefined) {
     requestHeaders.set(
@@ -148,23 +165,38 @@ export async function apiRequest(
     );
   }
 
+  if (!SAFE_METHODS.has(normalizedMethod)) {
+    const csrfToken = getCookie(CSRF_COOKIE_NAME);
+
+    if (csrfToken && !requestHeaders.has("X-CSRF-Token")) {
+      requestHeaders.set("X-CSRF-Token", csrfToken);
+    }
+  }
+
   try {
     const response = await fetch(
       buildUrl(path, query),
       {
-        method,
+        method: normalizedMethod,
         headers: requestHeaders,
         body:
           body === undefined
             ? undefined
             : JSON.stringify(body),
         signal: controller.signal,
+        credentials: "include",
       },
     );
 
     const data = await parseResponseBody(response);
 
     if (!response.ok) {
+      if (response.status === 401) {
+        window.dispatchEvent(
+          new CustomEvent(UNAUTHORIZED_EVENT),
+        );
+      }
+
       throw new ApiError(
         extractErrorMessage(data, response.status),
         {

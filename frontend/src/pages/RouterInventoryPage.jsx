@@ -44,6 +44,7 @@ function LoadingInventory() {
 
 
 function EmptyInventory({
+  canManageRouters,
   hasFilters,
   onAddRouter,
 }) {
@@ -81,12 +82,16 @@ function EmptyInventory({
             )
             : localize(
               language,
-              "Adicione o primeiro MikroTik para iniciar o monitoramento.",
-              "Add the first MikroTik to start monitoring.",
+              canManageRouters
+                ? "Adicione o primeiro MikroTik para iniciar o monitoramento."
+                : "Nenhum roteador está disponível para consulta.",
+              canManageRouters
+                ? "Add the first MikroTik to start monitoring."
+                : "No routers are available for viewing.",
             )}
         </p>
 
-        {!hasFilters && (
+        {!hasFilters && canManageRouters && (
           <button
             type="button"
             onClick={onAddRouter}
@@ -107,6 +112,7 @@ function EmptyInventory({
 
 
 export function RouterInventoryPage({
+  canManageRouters,
   isLoading,
   onAddRouter,
   onSelectRouter,
@@ -139,7 +145,14 @@ export function RouterInventoryPage({
           {t("routers.description")}
         </p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_11rem_auto_auto] xl:items-center">
+        <div
+          className={[
+            "mt-4 grid gap-3 sm:grid-cols-2 xl:items-center",
+            canManageRouters
+              ? "xl:grid-cols-[minmax(16rem,1fr)_11rem_auto_auto]"
+              : "xl:grid-cols-[minmax(16rem,1fr)_11rem_auto]",
+          ].join(" ")}
+        >
           <label className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
             <input
@@ -192,14 +205,16 @@ export function RouterInventoryPage({
             {t("routers.showInactive")}
           </label>
 
-          <button
-            type="button"
-            onClick={onAddRouter}
-            className="flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
-          >
-            <Plus className="size-4" />
-            {t("routers.add")}
-          </button>
+          {canManageRouters && (
+            <button
+              type="button"
+              onClick={onAddRouter}
+              className="flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+            >
+              <Plus className="size-4" />
+              {t("routers.add")}
+            </button>
+          )}
         </div>
       </div>
 
@@ -207,6 +222,7 @@ export function RouterInventoryPage({
         <LoadingInventory />
       ) : routers.length === 0 ? (
         <EmptyInventory
+          canManageRouters={canManageRouters}
           hasFilters={hasFilters}
           onAddRouter={onAddRouter}
         />

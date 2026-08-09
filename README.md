@@ -15,6 +15,9 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * Encrypted RouterOS credentials
 * Automatic router polling
 * Persisted polling worker heartbeat
+* Browser authentication with revocable sessions and CSRF protection
+* Role-based access for viewers, operators and administrators
+* Administrator account management
 * Operational workspace with dashboard, router inventory, monitoring and settings
 * Online, offline and error status
 * CPU, memory and uptime monitoring
@@ -116,6 +119,14 @@ docker compose up --build -d
 docker compose ps
 ```
 
+Create the first administrator from the trusted API container shell. The
+command prompts for the password and does not accept it as a command-line
+argument:
+
+```powershell
+docker compose exec api python -m app.commands.create_admin --username admin --display-name "ARGOS Administrator"
+```
+
 Production dashboard:
 
 ```text
@@ -142,8 +153,11 @@ intentionally being deleted.
 Verify the complete runtime after startup:
 
 ```powershell
-.\scripts\check-runtime.ps1
+.\scripts\check-runtime.ps1 -Username admin
 ```
+
+The runtime check prompts for the account password as a secure string, opens
+an authenticated session, validates the API and poller, and then logs out.
 
 Create a consistent SQLite backup while the stack remains online:
 
@@ -178,6 +192,18 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
 ```
 
+In a second backend terminal, run the poller:
+
+```powershell
+python -m app.workers.poller_main
+```
+
+Create the first local administrator once migrations have been applied:
+
+```powershell
+python -m app.commands.create_admin --username admin --display-name "ARGOS Administrator"
+```
+
 Backend:
 
 ```text
@@ -209,6 +235,12 @@ The workspace uses URL fragments to preserve the active area and
 supports direct access to `#dashboard`, `#routers`, `#monitoring` and
 `#settings`.
 
+Authentication uses same-origin browser cookies. Vite proxies `/api` to the
+local backend, so the frontend and API must both be running for login and CSRF
+protection to work during development. See
+[Authentication and Access Control](docs/AUTHENTICATION.md) for the role matrix
+and production security requirements.
+
 ## Tests
 
 Backend:
@@ -236,6 +268,9 @@ the Compose model and builds the production images.
 * Backend MVP completed
 * Frontend MVP completed
 * Standalone polling and production container runtime completed
-* Authentication, authorization and audit logging pending
+* Authentication and role-based authorization completed
+* Audit logging and alerting pending
 
-ARGOS is currently intended for development and private network environments.
+ARGOS is currently intended for private management networks. Public deployment
+requires HTTPS and the production controls documented in the authentication
+guide.

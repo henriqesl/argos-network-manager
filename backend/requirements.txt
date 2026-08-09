@@ -13,3 +13,6 @@ aiosqlite==0.22.1
 alembic==1.18.5
 
 cryptography==49.0.0
+
+# Authentication
+pwdlib[argon2]==0.3.0

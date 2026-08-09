@@ -10,6 +10,11 @@ from fastapi import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.auth.dependencies import (
+    require_csrf_token,
+    require_operator,
+    require_viewer,
+)
 from app.db.database import get_database_session
 from app.repositories.polling_worker import (
     PollingWorkerRepository,
@@ -24,6 +29,7 @@ from app.schemas.monitoring import (
 router = APIRouter(
     prefix="/monitoring",
     tags=["Monitoring"],
+    dependencies=[Depends(require_viewer)],
 )
 
 
@@ -77,6 +83,10 @@ async def get_monitoring_status(
     "/poll",
     response_model=PollingRequestResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(require_operator),
+        Depends(require_csrf_token),
+    ],
 )
 async def request_fleet_polling(
     session: Annotated[
@@ -105,6 +115,10 @@ async def request_fleet_polling(
     "/routers/{router_id}/poll",
     response_model=PollingRequestResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(require_operator),
+        Depends(require_csrf_token),
+    ],
 )
 async def request_router_polling(
     router_id: int,
