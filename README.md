@@ -20,6 +20,7 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * Administrator account management
 * Immutable security and operational audit history
 * Operational alerts with acknowledgement and automatic resolution
+* Certificate-expiration and RouterOS-version compliance monitoring
 * Operational workspace with dashboard, router inventory, monitoring and settings
 * Online, offline and error status
 * CPU, memory and uptime monitoring

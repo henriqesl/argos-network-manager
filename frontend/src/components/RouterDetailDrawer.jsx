@@ -1100,6 +1100,20 @@ export function RouterDetailDrawer({
                   />
 
                   <DetailField
+                    icon={CalendarClock}
+                    label={localize(
+                      language,
+                      "Validade do certificado",
+                      "Certificate expiration",
+                    )}
+                    value={formatDateTime(
+                      routerData.certificate_expires_at,
+                      locale,
+                      localize(language, "Aguardando coleta", "Waiting for polling"),
+                    )}
+                  />
+
+                  <DetailField
                     icon={Network}
                     label={localize(
                       language,

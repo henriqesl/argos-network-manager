@@ -55,6 +55,7 @@ def test_router_response_exposes_poll_completion_timestamp() -> None:
         model="RB5009",
         identity="Matriz",
         routeros_version="7.20",
+        certificate_expires_at=finished_at,
         status="online",
         cpu_usage_percent=12.0,
         memory_usage_percent=34.0,

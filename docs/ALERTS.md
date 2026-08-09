@@ -12,11 +12,23 @@ represents a polling result that failed to persist.
 | `polling_failures` | 3 consecutive failed polls | Critical | Next successful poll |
 | `cpu_high` | CPU usage at or above 85% | Warning | Online poll below 85% |
 | `memory_high` | Memory usage at or above 90% | Warning | Online poll below 90% |
+| `certificate_expiring` | Certificate expires within 30 days | Warning | Expiration moves beyond the threshold |
+| `routeros_outdated` | Version is below the configured minimum | Warning | Version meets the configured minimum |
 
 Thresholds are configured with `ALERT_CPU_THRESHOLD_PERCENT`,
 `ALERT_MEMORY_THRESHOLD_PERCENT` and
-`ALERT_CONSECUTIVE_FAILURES_THRESHOLD`. Resource alerts are not resolved from a
-failed poll because the most recent metric would be stale.
+`ALERT_CONSECUTIVE_FAILURES_THRESHOLD`. Certificate and version policy use
+`ALERT_CERTIFICATE_EXPIRY_DAYS` and `ROUTEROS_MINIMUM_VERSION`. Resource and
+compliance alerts are not resolved from a failed poll because the most recent
+observation would be stale.
+
+The certificate expiration is read from the peer certificate of the same
+API-SSL connection already validated against the configured CA and management
+IP. ARGOS never disables certificate or hostname verification to collect it.
+
+`ROUTEROS_MINIMUM_VERSION` is an operational policy. Administrators should
+change it only after validating the target release for their fleet; ARGOS does
+not automatically upgrade RouterOS.
 
 ## Lifecycle
 

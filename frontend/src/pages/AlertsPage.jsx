@@ -25,12 +25,24 @@ function formatDateTime(value, locale) {
 
 
 function AlertValue({ alert, t }) {
+  if (alert.observed_text) {
+    return (
+      <span className="text-xs text-slate-500">
+        {t("alerts.observed")}: {alert.observed_text}
+        {alert.threshold_text
+          ? ` / ${t("alerts.threshold")}: ${alert.threshold_text}`
+          : ""}
+      </span>
+    );
+  }
   if (alert.observed_value === null) {
     return null;
   }
   const suffix = ["cpu_high", "memory_high"].includes(alert.alert_type)
     ? "%"
-    : "";
+    : alert.alert_type === "certificate_expiring"
+      ? ` ${t("alerts.days")}`
+      : "";
   return (
     <span className="text-xs text-slate-500">
       {t("alerts.observed")}: {alert.observed_value}{suffix}
@@ -139,7 +151,14 @@ export function AlertsPage({ canAcknowledge }) {
             className="h-10 w-full rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-slate-300 outline-none"
           >
             <option value="">{t("alerts.allTypes")}</option>
-            {["router_offline", "cpu_high", "memory_high", "polling_failures"].map((type) => (
+            {[
+              "router_offline",
+              "cpu_high",
+              "memory_high",
+              "polling_failures",
+              "certificate_expiring",
+              "routeros_outdated",
+            ].map((type) => (
               <option key={type} value={type}>{t(`alerts.types.${type}`)}</option>
             ))}
           </select>

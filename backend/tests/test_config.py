@@ -26,3 +26,11 @@ def test_rejects_session_touch_interval_longer_than_idle_window() -> None:
             session_idle_timeout_minutes=5,
             session_touch_interval_seconds=300,
         )
+
+
+def test_rejects_invalid_routeros_minimum_version() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            credential_encryption_key="test-only-key",
+            routeros_minimum_version="latest",
+        )

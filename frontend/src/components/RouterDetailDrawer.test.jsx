@@ -50,6 +50,7 @@ function buildRouter(overrides = {}) {
     model: "RB5009",
     identity: "Matriz",
     routeros_version: "7.20",
+    certificate_expires_at: "2030-08-09T12:00:00Z",
     status: "online",
     cpu_usage_percent: 12,
     memory_usage_percent: 34,

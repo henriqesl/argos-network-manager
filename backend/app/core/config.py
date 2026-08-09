@@ -145,6 +145,12 @@ class Settings(BaseSettings):
     alert_consecutive_failures_threshold: int = Field(
         default=3, ge=1, le=100
     )
+    alert_certificate_expiry_days: int = Field(
+        default=30, ge=1, le=365
+    )
+    routeros_minimum_version: str = Field(
+        default="7.20", pattern=r"^\d+\.\d+(?:\.\d+)?$"
+    )
 
     polling_enabled: bool = True
     log_level: str = "INFO"

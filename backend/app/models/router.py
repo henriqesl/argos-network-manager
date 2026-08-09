@@ -102,6 +102,11 @@ class Router(Base):
         nullable=True,
     )
 
+    certificate_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,

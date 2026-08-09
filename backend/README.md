@@ -97,6 +97,8 @@ POLLER_HEARTBEAT_STALE_SECONDS=30
 ALERT_CPU_THRESHOLD_PERCENT=85
 ALERT_MEMORY_THRESHOLD_PERCENT=90
 ALERT_CONSECUTIVE_FAILURES_THRESHOLD=3
+ALERT_CERTIFICATE_EXPIRY_DAYS=30
+ROUTEROS_MINIMUM_VERSION=7.20
 ```
 
 Adjust the network values according to the WireGuard deployment.
@@ -142,9 +144,10 @@ considerations.
 ## Operational Alerts
 
 The polling worker opens and resolves alerts for router connectivity, high CPU,
-high memory and consecutive collection failures. All authenticated users can
-read alert history. Operators and administrators can acknowledge active alerts;
-the action is protected by CSRF and recorded in the audit history.
+high memory, consecutive collection failures, certificate expiration and
+RouterOS minimum-version compliance. All authenticated users can read alert
+history. Operators and administrators can acknowledge active alerts; the action
+is protected by CSRF and recorded in the audit history.
 
 See [Operational Alerts](../docs/ALERTS.md) for thresholds, lifecycle and API
 filters.
