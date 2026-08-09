@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -13,6 +14,8 @@ from app.core.passwords import hash_password
 from app.db.database import Base, get_database_session
 from app.main import app
 from app.models.user import User, UserRole
+from app.models.alert import Alert, AlertStatus, AlertType
+from app.models.router import Router
 
 TEST_PASSWORD = "correct horse battery staple"
 
@@ -387,3 +390,57 @@ async def test_only_administrator_can_query_filtered_audit_history(
         params={"event_type": "not-an-event"},
     )
     assert invalid_filter.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_roles_list_and_acknowledge_operational_alerts(
+    auth_client: tuple[
+        httpx.AsyncClient,
+        async_sessionmaker[AsyncSession],
+    ],
+) -> None:
+    client, session_factory = auth_client
+    await create_user(session_factory, username="viewer", role=UserRole.VIEWER)
+    operator = await create_user(
+        session_factory, username="operator", role=UserRole.OPERATOR
+    )
+    now = datetime.now(timezone.utc)
+    async with session_factory() as session:
+        router = Router(
+            name="Core Router", management_ip="10.200.0.20",
+            api_port=8729, username="argos", password_ciphertext="encrypted"
+        )
+        session.add(router)
+        await session.flush()
+        alert = Alert(
+            router_id=router.id, router_name=router.name,
+            alert_type=AlertType.ROUTER_OFFLINE.value,
+            severity="critical", status=AlertStatus.OPEN.value,
+            active_slot=1, first_triggered_at=now,
+            last_triggered_at=now,
+        )
+        session.add(alert)
+        await session.commit()
+        alert_id = alert.id
+
+    await log_in(client, "viewer")
+    response = await client.get("/api/alerts", params={"active_only": True})
+    assert response.status_code == 200
+    assert response.json()["items"][0]["router_name"] == "Core Router"
+    csrf_token = client.cookies.get("argos_csrf")
+    forbidden = await client.post(
+        f"/api/alerts/{alert_id}/acknowledge",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert forbidden.status_code == 403
+
+    client.cookies.clear()
+    await log_in(client, "operator")
+    csrf_token = client.cookies.get("argos_csrf")
+    acknowledged = await client.post(
+        f"/api/alerts/{alert_id}/acknowledge",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert acknowledged.status_code == 200
+    assert acknowledged.json()["status"] == "acknowledged"
+    assert acknowledged.json()["acknowledged_by_user_id"] == operator.id

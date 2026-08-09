@@ -31,6 +31,7 @@ from app.db.database import get_database_session
 from app.core.request_context import get_request_source_ip
 from app.models.audit import AuditEventType
 from app.repositories.audit import AuditRepository
+from app.repositories.alert import AlertRepository
 from app.repositories.router import RouterRepository
 from app.schemas.router import (
     RouterCreate,
@@ -319,6 +320,11 @@ async def update_router(
     )
 
     was_deactivated = was_active and not router_record.is_active
+    if was_deactivated:
+        await AlertRepository(session).resolve_all_for_router(
+            router_id=router_record.id,
+            resolved_at=datetime.now(timezone.utc),
+        )
     await AuditRepository(session).record_event(
         event_type=(
             AuditEventType.ROUTER_DEACTIVATED
@@ -382,6 +388,10 @@ async def deactivate_router(
                 "status": "disabled",
                 "last_error": None,
             },
+        )
+        await AlertRepository(session).resolve_all_for_router(
+            router_id=router_record.id,
+            resolved_at=datetime.now(timezone.utc),
         )
 
     await AuditRepository(session).record_event(

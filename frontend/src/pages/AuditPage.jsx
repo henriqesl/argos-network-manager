@@ -29,9 +29,10 @@ const EVENT_TYPES = [
   "router_updated",
   "router_deactivated",
   "poll_requested",
+  "alert_acknowledged",
 ];
 
-const TARGET_TYPES = ["user", "router", "fleet"];
+const TARGET_TYPES = ["user", "router", "fleet", "alert"];
 
 
 function formatDateTime(value, locale) {

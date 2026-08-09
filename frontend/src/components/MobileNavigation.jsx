@@ -1,5 +1,6 @@
 import {
   Activity,
+  BellRing,
   LayoutDashboard,
   Router,
   ScrollText,
@@ -27,6 +28,11 @@ const navigationItems = [
     id: "monitoring",
     labelKey: "navigation.monitoring",
     icon: Activity,
+  },
+  {
+    id: "alerts",
+    labelKey: "navigation.alerts",
+    icon: BellRing,
   },
   {
     id: "audit",
