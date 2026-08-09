@@ -10,3 +10,4 @@ The two versions contain the same onboarding procedure.
 Operational documentation:
 
 - [Authentication and Access Control](./AUTHENTICATION.md)
+- [Audit History](./AUDIT.md)

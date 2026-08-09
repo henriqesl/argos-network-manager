@@ -5,6 +5,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Request,
     Response,
     status,
 )
@@ -17,11 +18,14 @@ from app.auth.dependencies import (
 )
 from app.core.config import settings
 from app.core.passwords import hash_password, verify_password
+from app.core.request_context import get_request_source_ip
 from app.core.session_tokens import (
     generate_session_token,
     hash_session_token,
 )
 from app.db.database import get_database_session
+from app.models.audit import AuditEventType, AuditOutcome
+from app.repositories.audit import AuditRepository
 from app.repositories.user import UserRepository
 from app.repositories.user_session import UserSessionRepository
 from app.schemas.auth import LoginRequest, LoginResponse, UserResponse
@@ -90,6 +94,7 @@ def _is_locked_until(
 @router.post("/login", response_model=LoginResponse)
 async def login(
     payload: LoginRequest,
+    request: Request,
     response: Response,
     database_session: Annotated[
         AsyncSession,
@@ -101,6 +106,8 @@ async def login(
     now = datetime.now(timezone.utc)
     user_repository = UserRepository(database_session)
     session_repository = UserSessionRepository(database_session)
+    audit_repository = AuditRepository(database_session)
+    source_ip = get_request_source_ip(request)
     await user_repository.clear_expired_lockouts(now)
     await session_repository.purge_inactive_sessions(
         now=now,
@@ -116,6 +123,15 @@ async def login(
             plaintext_password,
             DUMMY_PASSWORD_HASH,
         )
+        await audit_repository.record_event(
+            event_type=AuditEventType.LOGIN_FAILED,
+            outcome=AuditOutcome.FAILURE,
+            actor_username=payload.username,
+            source_ip=source_ip,
+            target_type="user",
+            target_label=payload.username,
+            details={"reason": "unknown_username"},
+        )
         await database_session.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -128,6 +144,16 @@ async def login(
     )
 
     if _is_locked_until(user.locked_until, now):
+        await audit_repository.record_event(
+            event_type=AuditEventType.LOGIN_FAILED,
+            outcome=AuditOutcome.FAILURE,
+            actor=user,
+            source_ip=source_ip,
+            target_type="user",
+            target_id=user.id,
+            target_label=user.username,
+            details={"reason": "account_locked"},
+        )
         await database_session.commit()
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -143,6 +169,22 @@ async def login(
                 maximum_attempts=settings.login_max_failed_attempts,
                 lockout_minutes=settings.login_lockout_minutes,
             )
+        await audit_repository.record_event(
+            event_type=AuditEventType.LOGIN_FAILED,
+            outcome=AuditOutcome.FAILURE,
+            actor=user,
+            source_ip=source_ip,
+            target_type="user",
+            target_id=user.id,
+            target_label=user.username,
+            details={
+                "reason": (
+                    "invalid_credentials"
+                    if user.is_active
+                    else "inactive_account"
+                ),
+            },
+        )
         await database_session.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -165,6 +207,14 @@ async def login(
         csrf_token_hash=hash_session_token(csrf_token),
         now=now,
         expires_at=expires_at,
+    )
+    await audit_repository.record_event(
+        event_type=AuditEventType.LOGIN_SUCCEEDED,
+        actor=user,
+        source_ip=source_ip,
+        target_type="user",
+        target_id=user.id,
+        target_label=user.username,
     )
     await database_session.commit()
 
@@ -196,6 +246,7 @@ async def get_session(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
+    request: Request,
     response: Response,
     context: Annotated[AuthContext, Depends(require_csrf_token)],
     database_session: Annotated[
@@ -209,6 +260,14 @@ async def logout(
     await repository.revoke_session(
         session_id=context.session.id,
         revoked_at=datetime.now(timezone.utc),
+    )
+    await AuditRepository(database_session).record_event(
+        event_type=AuditEventType.LOGOUT,
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="user",
+        target_id=context.user.id,
+        target_label=context.user.username,
     )
     await database_session.commit()
     _clear_session_cookies(response)

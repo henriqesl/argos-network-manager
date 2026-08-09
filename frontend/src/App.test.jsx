@@ -88,6 +88,17 @@ vi.mock("./auth/useAuth", () => ({
   useAuth: () => authState,
 }));
 
+vi.mock("./services/auditService", () => ({
+  auditService: {
+    list: vi.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      offset: 0,
+      limit: 25,
+    }),
+  },
+}));
+
 
 function renderApp() {
   return render(
@@ -223,5 +234,27 @@ describe("operations workspace", () => {
     expect(screen.queryByRole("button", {
       name: "Adicionar roteador",
     })).not.toBeInTheDocument();
+  });
+
+  it("shows audit navigation only to administrators", async () => {
+    const operatorView = renderApp();
+
+    expect(screen.queryByRole("button", {
+      name: "Auditoria",
+    })).not.toBeInTheDocument();
+    operatorView.unmount();
+
+    authState.user.role = "administrator";
+    const administratorView = renderApp();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Auditoria",
+    }));
+
+    expect(await screen.findByRole("heading", {
+      name: "Histórico de auditoria",
+    })).toBeInTheDocument();
+
+    administratorView.unmount();
   });
 });

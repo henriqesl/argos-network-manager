@@ -10,6 +10,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Request,
     status,
 )
 from sqlalchemy.exc import IntegrityError
@@ -20,12 +21,16 @@ from app.core.credential_cipher import (
     get_credential_cipher,
 )
 from app.auth.dependencies import (
+    AuthContext,
     require_administrator,
     require_csrf_token,
     require_viewer,
 )
 
 from app.db.database import get_database_session
+from app.core.request_context import get_request_source_ip
+from app.models.audit import AuditEventType
+from app.repositories.audit import AuditRepository
 from app.repositories.router import RouterRepository
 from app.schemas.router import (
     RouterCreate,
@@ -123,6 +128,8 @@ async def get_router(
 )
 async def create_router(
     payload: RouterCreate,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -210,6 +217,19 @@ async def create_router(
 
         await session.flush()
 
+        await AuditRepository(session).record_event(
+            event_type=AuditEventType.ROUTER_CREATED,
+            actor=context.user,
+            source_ip=get_request_source_ip(request),
+            target_type="router",
+            target_id=router_record.id,
+            target_label=router_record.name,
+            details={
+                "management_ip": router_record.management_ip,
+                "api_port": router_record.api_port,
+            },
+        )
+
         await session.commit()
         await session.refresh(router_record)
 
@@ -238,6 +258,8 @@ async def create_router(
 async def update_router(
     router_id: int,
     payload: RouterUpdate,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -262,6 +284,9 @@ async def update_router(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No fields were provided for update.",
         )
+
+    changed_fields = sorted(updates)
+    was_active = router_record.is_active
 
     if "is_active" in updates:
         if updates["is_active"] is False:
@@ -293,6 +318,25 @@ async def update_router(
         updates,
     )
 
+    was_deactivated = was_active and not router_record.is_active
+    await AuditRepository(session).record_event(
+        event_type=(
+            AuditEventType.ROUTER_DEACTIVATED
+            if was_deactivated
+            else AuditEventType.ROUTER_UPDATED
+        ),
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="router",
+        target_id=router_record.id,
+        target_label=router_record.name,
+        details={
+            "changed_fields": changed_fields,
+            "active_before": was_active,
+            "active_after": router_record.is_active,
+        },
+    )
+
     await session.commit()
     await session.refresh(router_record)
 
@@ -309,6 +353,8 @@ async def update_router(
 )
 async def deactivate_router(
     router_id: int,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -326,7 +372,9 @@ async def deactivate_router(
             detail="Router not found.",
         )
 
-    if router_record.is_active:
+    was_active = router_record.is_active
+
+    if was_active:
         await repository.update_router(
             router_record,
             {
@@ -336,4 +384,13 @@ async def deactivate_router(
             },
         )
 
-        await session.commit()
+    await AuditRepository(session).record_event(
+        event_type=AuditEventType.ROUTER_DEACTIVATED,
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="router",
+        target_id=router_record.id,
+        target_label=router_record.name,
+        details={"already_inactive": not was_active},
+    )
+    await session.commit()

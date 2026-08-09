@@ -18,6 +18,7 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * Browser authentication with revocable sessions and CSRF protection
 * Role-based access for viewers, operators and administrators
 * Administrator account management
+* Immutable security and operational audit history
 * Operational workspace with dashboard, router inventory, monitoring and settings
 * Online, offline and error status
 * CPU, memory and uptime monitoring
@@ -233,7 +234,7 @@ http://localhost:5173
 
 The workspace uses URL fragments to preserve the active area and
 supports direct access to `#dashboard`, `#routers`, `#monitoring` and
-`#settings`.
+`#settings`. Administrators also receive the protected `#audit` area.
 
 Authentication uses same-origin browser cookies. Vite proxies `/api` to the
 local backend, so the frontend and API must both be running for login and CSRF
@@ -269,7 +270,8 @@ the Compose model and builds the production images.
 * Frontend MVP completed
 * Standalone polling and production container runtime completed
 * Authentication and role-based authorization completed
-* Audit logging and alerting pending
+* Operational audit logging completed
+* Alerting pending
 
 ARGOS is currently intended for private management networks. Public deployment
 requires HTTPS and the production controls documented in the authentication

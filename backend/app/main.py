@@ -23,6 +23,7 @@ from app.db.database import (
 
 from app.routes.monitoring import router as monitoring_router
 from app.routes.routers import router as routers_router
+from app.routes.audit import router as audit_router
 from app.routes.auth import router as auth_router
 from app.routes.users import router as users_router
 
@@ -69,6 +70,11 @@ app.include_router(
 
 app.include_router(
     users_router,
+    prefix=settings.api_prefix,
+)
+
+app.include_router(
+    audit_router,
     prefix=settings.api_prefix,
 )
 
