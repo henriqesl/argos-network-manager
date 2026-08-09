@@ -10,6 +10,10 @@ FastAPI backend responsible for router registration, monitoring and persistence.
 * Management network restrictions
 * Automatic and manual polling
 * Persisted polling worker heartbeat
+* Argon2id password hashing
+* Revocable browser sessions and CSRF protection
+* Viewer, operator and administrator authorization
+* Administrator account management
 * CPU, memory and uptime collection
 * SQLite database
 * Alembic migrations
@@ -43,6 +47,13 @@ Apply migrations:
 python -m alembic upgrade head
 ```
 
+Create the first administrator from a trusted shell. The password is requested
+interactively and is never passed in the process arguments:
+
+```powershell
+python -m app.commands.create_admin --username admin --display-name "ARGOS Administrator"
+```
+
 Start the API:
 
 ```powershell
@@ -62,6 +73,15 @@ DATABASE_URL=sqlite+aiosqlite:///./argos.db
 
 CREDENTIAL_ENCRYPTION_KEY=your-generated-key
 
+SESSION_COOKIE_NAME=argos_session
+CSRF_COOKIE_NAME=argos_csrf
+SESSION_COOKIE_SECURE=false
+SESSION_ABSOLUTE_TIMEOUT_HOURS=12
+SESSION_IDLE_TIMEOUT_MINUTES=30
+SESSION_TOUCH_INTERVAL_SECONDS=60
+LOGIN_MAX_FAILED_ATTEMPTS=5
+LOGIN_LOCKOUT_MINUTES=15
+
 MANAGEMENT_NETWORKS=10.200.0.0/24
 ALLOWED_ROUTER_API_PORTS=8729
 
@@ -75,6 +95,29 @@ POLLER_HEARTBEAT_STALE_SECONDS=30
 ```
 
 Adjust the network values according to the WireGuard deployment.
+
+Use `SESSION_COOKIE_SECURE=false` only for local HTTP development. Set it to
+`true` when ARGOS is served through HTTPS.
+
+## Authentication and Roles
+
+All operational endpoints require an authenticated browser session:
+
+| Role | Access |
+| --- | --- |
+| `viewer` | Read dashboards, routers, metrics and monitoring status |
+| `operator` | Viewer access plus fleet and individual polling requests |
+| `administrator` | Operator access plus router and account management |
+
+Administrators create additional accounts in the Settings area. Password
+changes and account deactivation revoke the affected user's active sessions.
+The API prevents an administrator from removing their own administrator access
+and always preserves at least one active administrator.
+
+Session tokens and CSRF tokens are stored as hashes. The browser receives an
+opaque `HttpOnly` session cookie and a separate double-submit CSRF cookie.
+See [Authentication and Access Control](../docs/AUTHENTICATION.md) for the
+complete operational guidance.
 
 ## RouterOS Certificate
 
@@ -105,4 +148,5 @@ backend image but remain separate services. SQLite is stored at
 `/var/lib/argos/argos.db` in a named volume, and the public RouterOS CA
 directory is mounted read-only at `/app/certs`.
 
-Authentication, RBAC, audit logs and production hardening are not included yet.
+Authentication and RBAC are included. Audit logging, external identity
+providers and distributed login rate limiting are not included yet.
