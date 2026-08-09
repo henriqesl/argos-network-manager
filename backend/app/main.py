@@ -23,6 +23,8 @@ from app.db.database import (
 
 from app.routes.monitoring import router as monitoring_router
 from app.routes.routers import router as routers_router
+from app.routes.auth import router as auth_router
+from app.routes.users import router as users_router
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+app.include_router(
+    auth_router,
+    prefix=settings.api_prefix,
+)
+
+app.include_router(
+    users_router,
+    prefix=settings.api_prefix,
+)
 
 app.include_router(
     routers_router,

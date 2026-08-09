@@ -19,6 +19,11 @@ from app.core.credential_cipher import (
     CredentialCipher,
     get_credential_cipher,
 )
+from app.auth.dependencies import (
+    require_administrator,
+    require_csrf_token,
+    require_viewer,
+)
 
 from app.db.database import get_database_session
 from app.repositories.router import RouterRepository
@@ -40,6 +45,7 @@ from app.services.routeros import (
 router = APIRouter(
     prefix="/routers",
     tags=["Routers"],
+    dependencies=[Depends(require_viewer)],
 )
 
 
@@ -110,6 +116,10 @@ async def get_router(
     "",
     response_model=RouterResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(require_administrator),
+        Depends(require_csrf_token),
+    ],
 )
 async def create_router(
     payload: RouterCreate,
@@ -220,6 +230,10 @@ async def create_router(
 @router.patch(
     "/{router_id}",
     response_model=RouterResponse,
+    dependencies=[
+        Depends(require_administrator),
+        Depends(require_csrf_token),
+    ],
 )
 async def update_router(
     router_id: int,
@@ -288,6 +302,10 @@ async def update_router(
 @router.delete(
     "/{router_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[
+        Depends(require_administrator),
+        Depends(require_csrf_token),
+    ],
 )
 async def deactivate_router(
     router_id: int,

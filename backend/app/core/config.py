@@ -53,6 +53,35 @@ class Settings(BaseSettings):
 
     credential_encryption_key: SecretStr
 
+    session_cookie_name: str = "argos_session"
+    csrf_cookie_name: str = "argos_csrf"
+    session_cookie_secure: bool = True
+    session_absolute_timeout_hours: int = Field(
+        default=12,
+        ge=1,
+        le=168,
+    )
+    session_idle_timeout_minutes: int = Field(
+        default=30,
+        ge=5,
+        le=1440,
+    )
+    session_touch_interval_seconds: int = Field(
+        default=60,
+        ge=10,
+        le=3600,
+    )
+    login_max_failed_attempts: int = Field(
+        default=5,
+        ge=3,
+        le=20,
+    )
+    login_lockout_minutes: int = Field(
+        default=15,
+        ge=1,
+        le=1440,
+    )
+
     max_concurrent_router_checks: int = Field(
         default=20,
         ge=1,
@@ -112,7 +141,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_poller_heartbeat_window(self) -> "Settings":
-        """Ensure a healthy poller cannot expire between writes."""
+        """Validate timing relationships between runtime settings."""
 
         if (
             self.poller_heartbeat_stale_seconds
@@ -121,6 +150,15 @@ class Settings(BaseSettings):
             raise ValueError(
                 "POLLER_HEARTBEAT_STALE_SECONDS must be "
                 "greater than POLLER_HEARTBEAT_INTERVAL_SECONDS."
+            )
+
+        if (
+            self.session_touch_interval_seconds
+            >= self.session_idle_timeout_minutes * 60
+        ):
+            raise ValueError(
+                "SESSION_TOUCH_INTERVAL_SECONDS must be shorter "
+                "than SESSION_IDLE_TIMEOUT_MINUTES."
             )
 
         return self
