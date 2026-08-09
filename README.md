@@ -265,19 +265,38 @@ npm run lint
 npm run build
 ```
 
+Browser journeys run against an isolated FastAPI database on desktop and
+mobile Chromium viewports:
+
+```powershell
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+The E2E environment does not use the developer database, account password or a
+real router. Real RouterOS connectivity remains covered by the documented
+runtime validation process.
+
 GitHub Actions runs the backend and frontend validations for
 pull requests and pushes targeting `develop` or `main`. It also validates
 the Compose model and builds the production images.
 
 ## Current Status
 
+* MVP scope completed
 * Backend MVP completed
 * Frontend MVP completed
 * Standalone polling and production container runtime completed
 * Authentication and role-based authorization completed
 * Operational audit logging completed
 * Operational alerting completed
+* Certificate and RouterOS compliance alerts completed
+* Desktop and mobile browser journeys included in CI
 
 ARGOS is currently intended for private management networks. Public deployment
 requires HTTPS and the production controls documented in the authentication
 guide.
+
+See [MVP Completion](docs/MVP.md) for the acceptance boundary and explicitly
+deferred product improvements.
