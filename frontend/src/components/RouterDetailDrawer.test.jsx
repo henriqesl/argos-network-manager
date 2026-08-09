@@ -67,6 +67,8 @@ function renderDrawer(props = {}) {
   return render(
     <I18nProvider>
       <RouterDetailDrawer
+        canManageRouters
+        canPoll
         isOpen
         routerId={7}
         onClose={vi.fn()}
@@ -166,6 +168,8 @@ describe("RouterDetailDrawer polling", () => {
       view.rerender(
         <I18nProvider>
           <RouterDetailDrawer
+            canManageRouters
+            canPoll
             isOpen={false}
             routerId={7}
             onClose={vi.fn()}

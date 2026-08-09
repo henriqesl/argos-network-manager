@@ -3,9 +3,11 @@ import { Database } from "lucide-react";
 import { API_BASE_URL } from "../api/client";
 import { REFRESH_INTERVAL_OPTIONS } from "../hooks/useRefreshPreference";
 import { useI18n } from "../i18n/useI18n";
+import { UserManagementPanel } from "../components/UserManagementPanel";
 
 
 export function SettingsPage({
+  currentUser,
   monitoringStatus,
   refreshIntervalSeconds,
   setRefreshIntervalSeconds,
@@ -120,6 +122,10 @@ export function SettingsPage({
           {t("settings.localNotice")}
         </p>
       </section>
+
+      {currentUser.role === "administrator" && (
+        <UserManagementPanel currentUser={currentUser} />
+      )}
     </div>
   );
 }

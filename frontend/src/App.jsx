@@ -4,6 +4,8 @@ import {
   Gauge,
   Languages,
   LayoutDashboard,
+  LoaderCircle,
+  LogOut,
   Menu,
   RefreshCw,
   Router,
@@ -16,6 +18,7 @@ import {
 import { useMemo, useState } from "react";
 
 import { MobileNavigation } from "./components/MobileNavigation";
+import { LoginPage } from "./components/LoginPage";
 import { RouterDetailDrawer } from "./components/RouterDetailDrawer";
 import { RouterRegistrationModal } from "./components/RouterRegistrationModal";
 import { useFleetDashboard } from "./hooks/useFleetDashboard";
@@ -27,6 +30,7 @@ import { MonitoringPage } from "./pages/MonitoringPage";
 import { RouterInventoryPage } from "./pages/RouterInventoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { getRouterStatus } from "./utils/routerPresentation";
+import { useAuth } from "./auth/useAuth";
 
 
 const navigationItems = [
@@ -182,6 +186,8 @@ function Header({
   activeSection,
   onOpenMonitoring,
   onOpenNavigation,
+  onLogout,
+  user,
 }) {
   const {
     language,
@@ -273,6 +279,25 @@ function Header({
           className="flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 transition hover:border-white/20 hover:text-white"
         >
           <Activity className="size-4" />
+        </button>
+
+        <div className="hidden min-w-0 border-l border-white/10 pl-3 md:block">
+          <p className="max-w-40 truncate text-sm font-medium text-slate-200">
+            {user.display_name}
+          </p>
+          <p className="text-xs text-slate-500">
+            {t(`roles.${user.role}`)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          aria-label={t("auth.logout")}
+          title={t("auth.logout")}
+          onClick={onLogout}
+          className="flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 transition hover:border-red-400/20 hover:text-red-300"
+        >
+          <LogOut className="size-4" />
         </button>
 
       </div>
@@ -407,7 +432,7 @@ function WorkerBanner({
 }
 
 
-function App() {
+function OperationsWorkspace({ user, onLogout }) {
   const { t } = useI18n();
   const {
     activeSection,
@@ -498,6 +523,13 @@ function App() {
     statusFilter,
   ]);
 
+  const canPoll = [
+    "operator",
+    "administrator",
+  ].includes(user.role);
+  const canManageRouters =
+    user.role === "administrator";
+
   const statisticCards = [
     {
       label: t("statistics.total"),
@@ -545,6 +577,8 @@ function App() {
           onOpenNavigation={() => {
             setIsMobileNavigationOpen(true);
           }}
+          onLogout={onLogout}
+          user={user}
         />
 
         <main className="px-5 py-6 md:px-8 md:py-8">
@@ -575,6 +609,7 @@ function App() {
 
             {activeSection === "routers" && (
               <RouterInventoryPage
+                canManageRouters={canManageRouters}
                 routers={filteredRouters}
                 isLoading={isLoading}
                 search={search}
@@ -594,6 +629,7 @@ function App() {
 
             {activeSection === "monitoring" && (
               <MonitoringPage
+                canPoll={canPoll}
                 monitoringStatus={monitoringStatus}
                 onRefresh={() => {
                   return refresh({ silent: true });
@@ -603,6 +639,7 @@ function App() {
 
             {activeSection === "settings" && (
               <SettingsPage
+                currentUser={user}
                 monitoringStatus={monitoringStatus}
                 refreshIntervalSeconds={refreshIntervalSeconds}
                 setRefreshIntervalSeconds={setRefreshIntervalSeconds}
@@ -621,19 +658,23 @@ function App() {
         }}
       />
 
-      <RouterRegistrationModal
-        isOpen={isRegistrationOpen}
-        onClose={() => {
-          setIsRegistrationOpen(false);
-        }}
-        onCreated={() => {
-          refresh({
-            silent: true,
-          });
-        }}
-      />
+      {canManageRouters && (
+        <RouterRegistrationModal
+          isOpen={isRegistrationOpen}
+          onClose={() => {
+            setIsRegistrationOpen(false);
+          }}
+          onCreated={() => {
+            refresh({
+              silent: true,
+            });
+          }}
+        />
+      )}
 
       <RouterDetailDrawer
+        canManageRouters={canManageRouters}
+        canPoll={canPoll}
         isOpen={selectedRouterId !== null}
         routerId={selectedRouterId}
         onClose={() => {
@@ -646,6 +687,58 @@ function App() {
         }}
       />
     </div>
+  );
+}
+
+
+function SessionLoadingPage() {
+  return (
+    <div className="grid min-h-screen place-items-center bg-[#080c14] px-5">
+      <div className="text-center">
+        <img
+          src="/argos-mark.svg"
+          alt=""
+          className="mx-auto size-14"
+        />
+        <p className="mt-4 text-lg font-semibold text-white">
+          ARGOS
+        </p>
+        <LoaderCircle className="mx-auto mt-4 size-5 animate-spin text-emerald-400" />
+      </div>
+    </div>
+  );
+}
+
+
+function App() {
+  const {
+    initializationError,
+    isInitializing,
+    login,
+    logout,
+    restoreSession,
+    user,
+  } = useAuth();
+
+  if (isInitializing) {
+    return <SessionLoadingPage />;
+  }
+
+  if (!user) {
+    return (
+      <LoginPage
+        initializationError={initializationError}
+        onLogin={login}
+        onRetry={restoreSession}
+      />
+    );
+  }
+
+  return (
+    <OperationsWorkspace
+      user={user}
+      onLogout={logout}
+    />
   );
 }
 

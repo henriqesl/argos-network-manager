@@ -18,6 +18,20 @@ import { monitoringService } from "./services/monitoringService";
 
 
 const refresh = vi.fn().mockResolvedValue(undefined);
+const authState = vi.hoisted(() => ({
+  user: {
+    id: 1,
+    username: "operator",
+    display_name: "Operations User",
+    role: "operator",
+    is_active: true,
+  },
+  isInitializing: false,
+  initializationError: null,
+  login: vi.fn(),
+  logout: vi.fn(),
+  restoreSession: vi.fn(),
+}));
 
 
 vi.mock("./hooks/useFleetDashboard", () => ({
@@ -70,6 +84,10 @@ vi.mock("./services/monitoringService", () => ({
   },
 }));
 
+vi.mock("./auth/useAuth", () => ({
+  useAuth: () => authState,
+}));
+
 
 function renderApp() {
   return render(
@@ -85,6 +103,7 @@ describe("operations workspace", () => {
     window.location.hash = "";
     refresh.mockClear();
     monitoringService.triggerPolling.mockReset();
+    authState.user.role = "operator";
   });
 
   it("navigates between functional workspace sections", () => {
@@ -185,5 +204,24 @@ describe("operations workspace", () => {
     expect(await screen.findByRole("status"))
       .toHaveTextContent("1 roteadores colocados na fila");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("hides mutation controls from viewer accounts", () => {
+    authState.user.role = "viewer";
+    window.location.hash = "#monitoring";
+
+    renderApp();
+
+    expect(screen.queryByRole("button", {
+      name: "Solicitar coleta da frota",
+    })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Roteadores",
+    }));
+
+    expect(screen.queryByRole("button", {
+      name: "Adicionar roteador",
+    })).not.toBeInTheDocument();
   });
 });

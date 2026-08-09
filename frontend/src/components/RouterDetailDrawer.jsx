@@ -244,6 +244,8 @@ function DetailField({
 
 
 export function RouterDetailDrawer({
+  canManageRouters,
+  canPoll,
   isOpen,
   routerId,
   onClose,
@@ -688,7 +690,7 @@ export function RouterDetailDrawer({
           </div>
 
           <div className="flex items-center gap-1">
-            {routerData && !isEditing && (
+            {canManageRouters && routerData && !isEditing && (
               <button
                 type="button"
                 aria-label={localize(
@@ -859,7 +861,7 @@ export function RouterDetailDrawer({
                 </div>
               )}
 
-              {isEditing && (
+              {canManageRouters && isEditing && (
                 <section>
                   <h3 className="mb-3 text-sm font-semibold text-white">
                     {localize(
@@ -969,34 +971,36 @@ export function RouterDetailDrawer({
                   </h3>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isPolling}
-                      onClick={handlePolling}
-                      className="flex items-center gap-2 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {isPolling ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="size-3.5" />
-                      )}
-
-                      {isPolling
-                        ? localize(
-                          language,
-                          pollingFeedback === "queued"
-                            ? "Aguardando coleta..."
-                            : "Solicitando...",
-                          pollingFeedback === "queued"
-                            ? "Waiting for poll..."
-                            : "Requesting...",
-                        )
-                        : localize(
-                          language,
-                          "Coletar agora",
-                          "Poll now",
+                    {canPoll && (
+                      <button
+                        type="button"
+                        disabled={isPolling}
+                        onClick={handlePolling}
+                        className="flex items-center gap-2 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isPolling ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="size-3.5" />
                         )}
-                    </button>
+
+                        {isPolling
+                          ? localize(
+                            language,
+                            pollingFeedback === "queued"
+                              ? "Aguardando coleta..."
+                              : "Solicitando...",
+                            pollingFeedback === "queued"
+                              ? "Waiting for poll..."
+                              : "Requesting...",
+                          )
+                          : localize(
+                            language,
+                            "Coletar agora",
+                            "Poll now",
+                          )}
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -1167,7 +1171,8 @@ export function RouterDetailDrawer({
                 </div>
               </section>
 
-              <section className="rounded-xl border border-red-400/15 bg-red-400/[0.04] p-4">
+              {canManageRouters && (
+                <section className="rounded-xl border border-red-400/15 bg-red-400/[0.04] p-4">
                 <div className="flex items-start gap-3">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-red-400/10 text-red-300">
                     <Trash2 className="size-4" />
@@ -1276,7 +1281,8 @@ export function RouterDetailDrawer({
                     )}
                   </div>
                 </div>
-              </section>
+                </section>
+              )}
             </div>
           ) : null}
         </div>
