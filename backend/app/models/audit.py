@@ -29,6 +29,7 @@ class AuditEventType(str, Enum):
     ROUTER_UPDATED = "router_updated"
     ROUTER_DEACTIVATED = "router_deactivated"
     POLL_REQUESTED = "poll_requested"
+    ALERT_ACKNOWLEDGED = "alert_acknowledged"
 
 
 class AuditOutcome(str, Enum):

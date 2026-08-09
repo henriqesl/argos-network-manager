@@ -99,6 +99,18 @@ vi.mock("./services/auditService", () => ({
   },
 }));
 
+vi.mock("./services/alertService", () => ({
+  alertService: {
+    list: vi.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      offset: 0,
+      limit: 200,
+    }),
+    acknowledge: vi.fn(),
+  },
+}));
+
 
 function renderApp() {
   return render(
@@ -139,6 +151,14 @@ describe("operations workspace", () => {
 
     expect(screen.getByRole("heading", {
       name: "Fila de coleta",
+    })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Alertas",
+    }));
+
+    expect(screen.getByRole("heading", {
+      name: "Alertas operacionais",
     })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", {

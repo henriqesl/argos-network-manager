@@ -1,5 +1,6 @@
 import {
   Activity,
+  BellRing,
   CircleAlert,
   Gauge,
   Languages,
@@ -28,6 +29,7 @@ import { useWorkspaceNavigation } from "./hooks/useWorkspaceNavigation";
 import { useI18n } from "./i18n/useI18n";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AuditPage } from "./pages/AuditPage";
+import { AlertsPage } from "./pages/AlertsPage";
 import { MonitoringPage } from "./pages/MonitoringPage";
 import { RouterInventoryPage } from "./pages/RouterInventoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -50,6 +52,11 @@ const navigationItems = [
     id: "monitoring",
     labelKey: "navigation.monitoring",
     icon: Activity,
+  },
+  {
+    id: "alerts",
+    labelKey: "navigation.alerts",
+    icon: BellRing,
   },
   {
     id: "audit",
@@ -77,6 +84,10 @@ const pageMetadata = {
   monitoring: {
     eyebrowKey: "pages.monitoring.eyebrow",
     titleKey: "pages.monitoring.title",
+  },
+  alerts: {
+    eyebrowKey: "pages.alerts.eyebrow",
+    titleKey: "pages.alerts.title",
   },
   audit: {
     eyebrowKey: "pages.audit.eyebrow",
@@ -657,6 +668,10 @@ function OperationsWorkspace({ user, onLogout }) {
                   return refresh({ silent: true });
                 }}
               />
+            )}
+
+            {activeSection === "alerts" && (
+              <AlertsPage canAcknowledge={canPoll} />
             )}
 
             {activeSection === "audit" && canManageRouters && (

@@ -136,6 +136,16 @@ class Settings(BaseSettings):
         le=900,
     )
 
+    alert_cpu_threshold_percent: float = Field(
+        default=85.0, ge=1.0, le=100.0
+    )
+    alert_memory_threshold_percent: float = Field(
+        default=90.0, ge=1.0, le=100.0
+    )
+    alert_consecutive_failures_threshold: int = Field(
+        default=3, ge=1, le=100
+    )
+
     polling_enabled: bool = True
     log_level: str = "INFO"
 

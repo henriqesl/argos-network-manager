@@ -19,6 +19,7 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * Role-based access for viewers, operators and administrators
 * Administrator account management
 * Immutable security and operational audit history
+* Operational alerts with acknowledgement and automatic resolution
 * Operational workspace with dashboard, router inventory, monitoring and settings
 * Online, offline and error status
 * CPU, memory and uptime monitoring
@@ -233,14 +234,17 @@ http://localhost:5173
 ```
 
 The workspace uses URL fragments to preserve the active area and
-supports direct access to `#dashboard`, `#routers`, `#monitoring` and
-`#settings`. Administrators also receive the protected `#audit` area.
+supports direct access to `#dashboard`, `#routers`, `#monitoring`, `#alerts`
+and `#settings`. Administrators also receive the protected `#audit` area.
 
 Authentication uses same-origin browser cookies. Vite proxies `/api` to the
 local backend, so the frontend and API must both be running for login and CSRF
 protection to work during development. See
 [Authentication and Access Control](docs/AUTHENTICATION.md) for the role matrix
 and production security requirements.
+
+Alert detection runs transactionally with polling persistence. See
+[Operational Alerts](docs/ALERTS.md) for lifecycle, thresholds and access.
 
 ## Tests
 
@@ -271,7 +275,7 @@ the Compose model and builds the production images.
 * Standalone polling and production container runtime completed
 * Authentication and role-based authorization completed
 * Operational audit logging completed
-* Alerting pending
+* Operational alerting completed
 
 ARGOS is currently intended for private management networks. Public deployment
 requires HTTPS and the production controls documented in the authentication

@@ -15,6 +15,7 @@ FastAPI backend responsible for router registration, monitoring and persistence.
 * Viewer, operator and administrator authorization
 * Administrator account management
 * Append-only security and operational audit events
+* Polling-based operational alert lifecycle
 * CPU, memory and uptime collection
 * SQLite database
 * Alembic migrations
@@ -93,6 +94,9 @@ POLL_INTERVAL_SECONDS=60
 MAX_CONCURRENT_ROUTER_CHECKS=10
 POLLER_HEARTBEAT_INTERVAL_SECONDS=10
 POLLER_HEARTBEAT_STALE_SECONDS=30
+ALERT_CPU_THRESHOLD_PERCENT=85
+ALERT_MEMORY_THRESHOLD_PERCENT=90
+ALERT_CONSECUTIVE_FAILURES_THRESHOLD=3
 ```
 
 Adjust the network values according to the WireGuard deployment.
@@ -107,7 +111,7 @@ All operational endpoints require an authenticated browser session:
 | Role | Access |
 | --- | --- |
 | `viewer` | Read dashboards, routers, metrics and monitoring status |
-| `operator` | Viewer access plus fleet and individual polling requests |
+| `operator` | Viewer access plus polling requests and alert acknowledgement |
 | `administrator` | Operator access plus router and account management |
 
 Administrators create additional accounts in the Settings area. Password
@@ -134,6 +138,16 @@ could contain passwords, credentials, secrets or tokens.
 
 See [Audit History](../docs/AUDIT.md) for event fields, filtering and retention
 considerations.
+
+## Operational Alerts
+
+The polling worker opens and resolves alerts for router connectivity, high CPU,
+high memory and consecutive collection failures. All authenticated users can
+read alert history. Operators and administrators can acknowledge active alerts;
+the action is protected by CSRF and recorded in the audit history.
+
+See [Operational Alerts](../docs/ALERTS.md) for thresholds, lifecycle and API
+filters.
 
 ## RouterOS Certificate
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.core.config import settings
 from app.db.database import Base
 from app.models.audit import AuditEvent
+from app.models.alert import Alert
 from app.models.polling_worker import PollingWorkerRecord
 from app.models.router import Router
 from app.models.user import User, UserSession
