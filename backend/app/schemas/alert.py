@@ -16,6 +16,8 @@ class AlertResponse(BaseModel):
     status: AlertStatus
     observed_value: float | None
     threshold_value: float | None
+    observed_text: str | None
+    threshold_text: str | None
     first_triggered_at: datetime
     last_triggered_at: datetime
     acknowledged_at: datetime | None

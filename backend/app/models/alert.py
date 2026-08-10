@@ -22,6 +22,8 @@ class AlertType(str, Enum):
     CPU_HIGH = "cpu_high"
     MEMORY_HIGH = "memory_high"
     POLLING_FAILURES = "polling_failures"
+    CERTIFICATE_EXPIRING = "certificate_expiring"
+    ROUTEROS_OUTDATED = "routeros_outdated"
 
 
 class AlertSeverity(str, Enum):
@@ -42,7 +44,8 @@ class Alert(Base):
     __table_args__ = (
         CheckConstraint(
             "alert_type IN ('router_offline', 'cpu_high', "
-            "'memory_high', 'polling_failures')",
+            "'memory_high', 'polling_failures', "
+            "'certificate_expiring', 'routeros_outdated')",
             name="ck_alerts_alert_type",
         ),
         CheckConstraint(
@@ -83,6 +86,8 @@ class Alert(Base):
     )
     observed_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     threshold_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    observed_text: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    threshold_text: Mapped[str | None] = mapped_column(String(50), nullable=True)
     first_triggered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )

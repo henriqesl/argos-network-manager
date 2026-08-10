@@ -33,6 +33,8 @@ class AlertRepository:
         severity: AlertSeverity,
         observed_value: float | None,
         threshold_value: float | None,
+        observed_text: str | None,
+        threshold_text: str | None,
         triggered_at: datetime,
     ) -> Alert:
         alert = await self.get_active(router_id, alert_type)
@@ -46,6 +48,8 @@ class AlertRepository:
                 active_slot=1,
                 observed_value=observed_value,
                 threshold_value=threshold_value,
+                observed_text=observed_text,
+                threshold_text=threshold_text,
                 first_triggered_at=triggered_at,
                 last_triggered_at=triggered_at,
             )
@@ -55,6 +59,8 @@ class AlertRepository:
             alert.severity = severity.value
             alert.observed_value = observed_value
             alert.threshold_value = threshold_value
+            alert.observed_text = observed_text
+            alert.threshold_text = threshold_text
             alert.last_triggered_at = triggered_at
         await self._session.flush()
         return alert

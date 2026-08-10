@@ -170,6 +170,7 @@ class RouterResponse(BaseModel):
     model: str | None
     identity: str | None
     routeros_version: str | None
+    certificate_expires_at: datetime | None
 
     status: RouterStatus
 

@@ -200,6 +200,9 @@ async def create_router(
             model=router_snapshot.model,
             identity=router_snapshot.identity,
             routeros_version=router_snapshot.routeros_version,
+            certificate_expires_at=(
+                router_snapshot.certificate_expires_at
+            ),
             cpu_usage_percent=router_snapshot.cpu_usage_percent,
             memory_usage_percent=(
                 router_snapshot.memory_usage_percent

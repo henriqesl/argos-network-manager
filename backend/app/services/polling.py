@@ -337,6 +337,9 @@ async def persist_polling_results(
                             "routeros_version": (
                                 result.snapshot.routeros_version
                             ),
+                            "certificate_expires_at": (
+                                result.snapshot.certificate_expires_at
+                            ),
                             "cpu_usage_percent": (
                                 result.snapshot.cpu_usage_percent
                             ),

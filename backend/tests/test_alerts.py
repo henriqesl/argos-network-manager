@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -8,13 +8,19 @@ from app.db.database import Base
 from app.models.alert import AlertSeverity, AlertStatus, AlertType
 from app.models.router import Router
 from app.repositories.alert import AlertRepository
-from app.services.alerts import evaluate_polling_alerts
+from app.services.alerts import (
+    evaluate_polling_alerts,
+    is_routeros_version_outdated,
+    parse_routeros_version,
+)
 from app.services.polling import RouterPollingResult
 from app.services.routeros import RouterSnapshot
 
 
 def polling_result(
-    *, status: str, cpu: float = 10, memory: float = 20
+    *, status: str, cpu: float = 10, memory: float = 20,
+    certificate_days: int = 365,
+    routeros_version: str = "7.20",
 ) -> RouterPollingResult:
     now = datetime.now(timezone.utc)
     snapshot = None
@@ -22,7 +28,8 @@ def polling_result(
         snapshot = RouterSnapshot(
             model="RB5009",
             identity="edge-01",
-            routeros_version="7.20",
+            routeros_version=routeros_version,
+            certificate_expires_at=now + timedelta(days=certificate_days),
             cpu_usage_percent=cpu,
             memory_usage_percent=memory,
             uptime_seconds=3600,
@@ -88,7 +95,10 @@ async def test_alert_lifecycle_from_polling_conditions() -> None:
 
             await evaluate_polling_alerts(
                 repository, router=router,
-                result=polling_result(status="online", cpu=92, memory=95),
+                result=polling_result(
+                    status="online", cpu=92, memory=95,
+                    certificate_days=10, routeros_version="7.19.6 (stable)"
+                ),
                 consecutive_failures=0,
             )
             active = await repository.list_alerts(
@@ -97,6 +107,8 @@ async def test_alert_lifecycle_from_polling_conditions() -> None:
             assert {item.alert_type for item in active} == {
                 AlertType.CPU_HIGH.value,
                 AlertType.MEMORY_HIGH.value,
+                AlertType.CERTIFICATE_EXPIRING.value,
+                AlertType.ROUTEROS_OUTDATED.value,
             }
             assert all(
                 item.severity == AlertSeverity.WARNING.value
@@ -111,6 +123,13 @@ async def test_alert_lifecycle_from_polling_conditions() -> None:
             assert await repository.count_alerts(active_only=True) == 0
             assert await repository.count_alerts(
                 status=AlertStatus.RESOLVED
-            ) == 4
+            ) == 6
     finally:
         await engine.dispose()
+
+
+def test_compares_routeros_versions_without_float_conversion() -> None:
+    assert parse_routeros_version("7.20.6 (stable)") == (7, 20, 6)
+    assert is_routeros_version_outdated("7.9.2", "7.20") is True
+    assert is_routeros_version_outdated("7.20.1", "7.20") is False
+    assert is_routeros_version_outdated("development", "7.20") is None

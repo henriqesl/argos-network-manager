@@ -22,6 +22,8 @@ const activeAlert = {
   status: "open",
   observed_value: 94,
   threshold_value: 85,
+  observed_text: null,
+  threshold_text: null,
   first_triggered_at: "2026-08-09T12:00:00Z",
   last_triggered_at: "2026-08-09T12:01:00Z",
   acknowledged_at: null,
@@ -69,5 +71,28 @@ describe("alerts page", () => {
       .toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reconhecer" }))
       .not.toBeInTheDocument();
+  });
+
+  it("shows the current and minimum RouterOS versions", async () => {
+    alertService.list.mockResolvedValue({
+      items: [{
+        ...activeAlert,
+        id: 9,
+        alert_type: "routeros_outdated",
+        observed_value: null,
+        threshold_value: null,
+        observed_text: "7.19.6 (stable)",
+        threshold_text: "7.20",
+      }],
+      total: 1,
+      offset: 0,
+      limit: 200,
+    });
+    renderPage(false);
+
+    expect(await screen.findByText("Versão RouterOS desatualizada"))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Observado: 7\.19\.6.*Limite: 7\.20/))
+      .toBeInTheDocument();
   });
 });

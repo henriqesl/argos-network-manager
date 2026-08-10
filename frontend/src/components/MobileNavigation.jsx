@@ -1,6 +1,7 @@
 import {
   Activity,
   BellRing,
+  Languages,
   LayoutDashboard,
   Router,
   ScrollText,
@@ -55,7 +56,7 @@ export function MobileNavigation({
   onNavigate,
   onClose,
 }) {
-  const { t } = useI18n();
+  const { language, setLanguage, t } = useI18n();
 
   useEffect(() => {
     if (!isOpen) {
@@ -169,7 +170,27 @@ export function MobileNavigation({
           })}
         </nav>
 
-        <div className="mt-auto rounded-2xl border border-emerald-400/10 bg-emerald-400/5 p-4">
+        <div className="mt-auto mb-3 flex items-center gap-1 rounded-lg border border-white/10 bg-slate-900/60 p-1">
+          <Languages className="ml-2 size-4 text-slate-500" />
+          {["pt-BR", "en"].map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={language === value}
+              onClick={() => setLanguage(value)}
+              className={[
+                "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition",
+                language === value
+                  ? "bg-emerald-400/10 text-emerald-300"
+                  : "text-slate-500 hover:text-slate-300",
+              ].join(" ")}
+            >
+              {value === "en" ? "ENG" : "PT-BR"}
+            </button>
+          ))}
+        </div>
+
+        <div className="rounded-lg border border-emerald-400/10 bg-emerald-400/5 p-4">
           <div className="flex items-center gap-2 text-emerald-300">
             <ShieldCheck className="size-4" />
 
