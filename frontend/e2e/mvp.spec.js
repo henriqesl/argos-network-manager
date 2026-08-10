@@ -43,6 +43,18 @@ test("navigates protected operations without horizontal overflow", async (
 ) => {
   await signIn(page);
 
+  await navigateTo(page, "Monitoramento", isMobile);
+  await expect(page.getByRole("heading", { name: "Histórico de métricas" }))
+    .toBeVisible();
+  await expect(page.locator(".recharts-surface").first()).toBeVisible();
+  await expect(
+    page.locator("h3:visible, td:visible").filter({ hasText: "Filial Norte" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("observability.png"),
+    fullPage: true,
+  });
+
   await navigateTo(page, "Alertas", isMobile);
   await expect(page.getByRole("heading", { name: "Alertas operacionais" }))
     .toBeVisible();

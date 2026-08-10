@@ -47,9 +47,11 @@ environment.
 
 The following items are product evolution rather than missing MVP behavior:
 
-* External alert delivery through email, webhook or messaging platforms
-* Historical metric series, charts and reporting
-* Detailed WireGuard peer telemetry
+Post-MVP evolution now includes historical metric charts, signed alert webhooks
+and safe WireGuard peer telemetry. The remaining product improvements are:
+
+* Email and messaging-specific alert delivery
+* Exportable historical reports
 * PostgreSQL and multiple pollers when measured load requires them
 * High availability and multi-node deployment
 * SSO, external identity providers and multi-factor authentication

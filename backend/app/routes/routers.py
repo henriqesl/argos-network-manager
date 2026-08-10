@@ -33,6 +33,8 @@ from app.models.audit import AuditEventType
 from app.repositories.audit import AuditRepository
 from app.repositories.alert import AlertRepository
 from app.repositories.router import RouterRepository
+from app.repositories.observability import ObservabilityRepository
+from app.repositories.notification import AlertNotificationRepository
 from app.schemas.router import (
     RouterCreate,
     RouterListResponse,
@@ -46,6 +48,7 @@ from app.services.routeros import (
     RouterOSTLSConfigurationError,
     collect_router_snapshot,
 )
+from app.services.observability import summarize_wireguard_peers
 
 
 router = APIRouter(
@@ -219,6 +222,62 @@ async def create_router(
             ),
         )
 
+        observability_repository = ObservabilityRepository(session)
+        wireguard_summary = None
+        if router_snapshot.wireguard_peers is not None:
+            wireguard_summary = summarize_wireguard_peers(
+                router_snapshot.wireguard_peers,
+                active_threshold=(
+                    settings.wireguard_active_handshake_seconds
+                ),
+            )
+            router_record.wireguard_peer_count = (
+                wireguard_summary.peer_count
+            )
+            router_record.wireguard_active_peer_count = (
+                wireguard_summary.active_peer_count
+            )
+            router_record.wireguard_rx_bytes = wireguard_summary.rx_bytes
+            router_record.wireguard_tx_bytes = wireguard_summary.tx_bytes
+            router_record.wireguard_last_collected_at = (
+                router_snapshot.checked_at
+            )
+            await observability_repository.replace_wireguard_peers(
+                router_id=router_record.id,
+                peers=router_snapshot.wireguard_peers,
+                collected_at=router_snapshot.checked_at,
+            )
+
+        await observability_repository.add_metric_sample(
+            router_id=router_record.id,
+            collected_at=router_snapshot.checked_at,
+            status="online",
+            cpu_usage_percent=router_snapshot.cpu_usage_percent,
+            memory_usage_percent=router_snapshot.memory_usage_percent,
+            uptime_seconds=router_snapshot.uptime_seconds,
+            poll_duration_ms=0,
+            wireguard_peer_count=(
+                wireguard_summary.peer_count
+                if wireguard_summary is not None
+                else None
+            ),
+            wireguard_active_peer_count=(
+                wireguard_summary.active_peer_count
+                if wireguard_summary is not None
+                else None
+            ),
+            wireguard_rx_bytes=(
+                wireguard_summary.rx_bytes
+                if wireguard_summary is not None
+                else None
+            ),
+            wireguard_tx_bytes=(
+                wireguard_summary.tx_bytes
+                if wireguard_summary is not None
+                else None
+            ),
+        )
+
         await session.flush()
 
         await AuditRepository(session).record_event(
@@ -324,10 +383,19 @@ async def update_router(
 
     was_deactivated = was_active and not router_record.is_active
     if was_deactivated:
-        await AlertRepository(session).resolve_all_for_router(
+        resolved_at = datetime.now(timezone.utc)
+        resolved_alerts = await AlertRepository(session).resolve_all_for_router(
             router_id=router_record.id,
-            resolved_at=datetime.now(timezone.utc),
+            resolved_at=resolved_at,
         )
+        if settings.alert_webhook_url:
+            notification_repository = AlertNotificationRepository(session)
+            for alert in resolved_alerts:
+                await notification_repository.enqueue(
+                    alert=alert,
+                    event_type="resolved",
+                    occurred_at=resolved_at,
+                )
     await AuditRepository(session).record_event(
         event_type=(
             AuditEventType.ROUTER_DEACTIVATED
@@ -392,10 +460,19 @@ async def deactivate_router(
                 "last_error": None,
             },
         )
-        await AlertRepository(session).resolve_all_for_router(
+        resolved_at = datetime.now(timezone.utc)
+        resolved_alerts = await AlertRepository(session).resolve_all_for_router(
             router_id=router_record.id,
-            resolved_at=datetime.now(timezone.utc),
+            resolved_at=resolved_at,
         )
+        if settings.alert_webhook_url:
+            notification_repository = AlertNotificationRepository(session)
+            for alert in resolved_alerts:
+                await notification_repository.enqueue(
+                    alert=alert,
+                    event_type="resolved",
+                    occurred_at=resolved_at,
+                )
 
     await AuditRepository(session).record_event(
         event_type=AuditEventType.ROUTER_DEACTIVATED,

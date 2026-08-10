@@ -21,6 +21,9 @@ The project combines a FastAPI backend, an automatic polling worker and a React 
 * Immutable security and operational audit history
 * Operational alerts with acknowledgement and automatic resolution
 * Certificate-expiration and RouterOS-version compliance monitoring
+* Historical CPU, memory, availability and WireGuard charts
+* Safe WireGuard peer telemetry without keys or endpoints
+* Persistent HMAC-signed alert webhooks with bounded retries
 * Operational workspace with dashboard, router inventory, monitoring and settings
 * Online, offline and error status
 * CPU, memory and uptime monitoring
@@ -68,6 +71,7 @@ Router management services are reached through private WireGuard addresses and s
 * Vite
 * Tailwind CSS
 * Lucide React
+* Recharts
 
 ### Network
 
@@ -247,6 +251,10 @@ and production security requirements.
 Alert detection runs transactionally with polling persistence. See
 [Operational Alerts](docs/ALERTS.md) for lifecycle, thresholds and access.
 
+Historical metrics and safe peer data are documented in
+[Observability](docs/OBSERVABILITY.md). External alert delivery is documented in
+[Alert Webhooks](docs/WEBHOOKS.md).
+
 ## Tests
 
 Backend:
@@ -292,6 +300,8 @@ the Compose model and builds the production images.
 * Operational audit logging completed
 * Operational alerting completed
 * Certificate and RouterOS compliance alerts completed
+* Historical metrics and WireGuard peer telemetry completed
+* Signed alert webhook delivery completed
 * Desktop and mobile browser journeys included in CI
 
 ARGOS is currently intended for private management networks. Public deployment

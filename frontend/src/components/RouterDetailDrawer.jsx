@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   TimerReset,
   Trash2,
+  Wifi,
   X,
 } from "lucide-react";
 import {
@@ -156,6 +157,36 @@ function formatDateTime(
 }
 
 
+function formatBytes(value, locale) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "-";
+  }
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(
+    Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)),
+    units.length - 1,
+  );
+  return `${new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 1,
+  }).format(bytes / (1024 ** index))} ${units[index]}`;
+}
+
+
+function formatHandshake(value, language) {
+  if (value === null || value === undefined) {
+    return localize(language, "Nunca", "Never");
+  }
+  if (value < 60) {
+    return `${value}s`;
+  }
+  if (value < 3600) {
+    return `${Math.floor(value / 60)}m`;
+  }
+  return `${Math.floor(value / 3600)}h ${Math.floor((value % 3600) / 60)}m`;
+}
+
+
 function wait(milliseconds) {
   return new Promise((resolve) => {
     window.setTimeout(resolve, milliseconds);
@@ -259,6 +290,9 @@ export function RouterDetailDrawer({
   const [routerData, setRouterData] =
     useState(null);
 
+  const [wireguardTelemetry, setWireguardTelemetry] =
+    useState(null);
+
   const [isLoading, setIsLoading] =
     useState(false);
 
@@ -311,11 +345,14 @@ export function RouterDetailDrawer({
     setError(null);
 
     try {
-      const router = await routerService.getById(
-        routerId,
-      );
+      const [router, telemetry] = await Promise.all([
+        routerService.getById(routerId),
+        monitoringService.getRouterWireGuard(routerId)
+          .catch(() => null),
+      ]);
 
       setRouterData(router);
+      setWireguardTelemetry(telemetry);
 
       setEditForm({
         name: router.name ?? "",
@@ -342,6 +379,7 @@ export function RouterDetailDrawer({
 
     pollingAttemptRef.current += 1;
     setRouterData(null);
+    setWireguardTelemetry(null);
     setIsEditing(false);
     setFieldError(null);
     setActionError(null);
@@ -1059,6 +1097,84 @@ export function RouterDetailDrawer({
                     )}
                   />
                 </div>
+              </section>
+
+              <section>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <Wifi className="size-4 text-sky-300" />
+                    WireGuard
+                  </h3>
+                  {wireguardTelemetry?.available && (
+                    <span className="text-xs font-medium text-slate-400">
+                      {wireguardTelemetry.active_peer_count}/
+                      {wireguardTelemetry.peer_count} {localize(
+                        language,
+                        "ativos",
+                        "active",
+                      )}
+                    </span>
+                  )}
+                </div>
+
+                {!wireguardTelemetry?.available ? (
+                  <p className="border-y border-white/[0.06] py-4 text-xs leading-5 text-slate-500">
+                    {localize(
+                      language,
+                      "Telemetria ainda não coletada ou indisponível para o usuário da API.",
+                      "Telemetry not collected yet or unavailable to the API user.",
+                    )}
+                  </p>
+                ) : wireguardTelemetry.peers.length === 0 ? (
+                  <p className="border-y border-white/[0.06] py-4 text-xs text-slate-500">
+                    {localize(
+                      language,
+                      "Nenhum peer configurado.",
+                      "No peers configured.",
+                    )}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+                    {wireguardTelemetry.peers.map((peer, index) => (
+                      <div
+                        key={`${peer.display_name}-${index}`}
+                        className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-200">
+                            {peer.display_name}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {peer.interface_name ?? "-"} {" | "}
+                            RX {formatBytes(peer.rx_bytes, locale)} {" | "}
+                            TX {formatBytes(peer.tx_bytes, locale)}
+                          </p>
+                        </div>
+                        <div className="sm:text-right">
+                          <p className={`text-xs font-semibold ${
+                            peer.disabled
+                              ? "text-slate-500"
+                              : peer.active
+                                ? "text-emerald-300"
+                                : "text-amber-300"
+                          }`}>
+                            {peer.disabled
+                              ? localize(language, "Desativado", "Disabled")
+                              : peer.active
+                                ? localize(language, "Ativo", "Active")
+                                : localize(language, "Inativo", "Inactive")}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-600">
+                            {formatHandshake(
+                              peer.last_handshake_seconds,
+                              language,
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
 
               <section>

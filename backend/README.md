@@ -99,6 +99,10 @@ ALERT_MEMORY_THRESHOLD_PERCENT=90
 ALERT_CONSECUTIVE_FAILURES_THRESHOLD=3
 ALERT_CERTIFICATE_EXPIRY_DAYS=30
 ROUTEROS_MINIMUM_VERSION=7.20
+METRICS_RETENTION_DAYS=30
+WIREGUARD_ACTIVE_HANDSHAKE_SECONDS=180
+ALERT_WEBHOOK_URL=
+ALERT_WEBHOOK_SECRET=
 ```
 
 Adjust the network values according to the WireGuard deployment.
@@ -144,13 +148,18 @@ considerations.
 ## Operational Alerts
 
 The polling worker opens and resolves alerts for router connectivity, high CPU,
-high memory, consecutive collection failures, certificate expiration and
-RouterOS minimum-version compliance. All authenticated users can read alert
+high memory, consecutive collection failures, certificate expiration,
+RouterOS minimum-version compliance and inactive WireGuard peers. All authenticated users can read alert
 history. Operators and administrators can acknowledge active alerts; the action
 is protected by CSRF and recorded in the audit history.
 
 See [Operational Alerts](../docs/ALERTS.md) for thresholds, lifecycle and API
 filters.
+
+The poller also stores bounded metric history and safe WireGuard peer state.
+Optional alert opening and resolution webhooks use a persistent outbox and
+HMAC-SHA256 signatures. See [Observability](../docs/OBSERVABILITY.md) and
+[Alert Webhooks](../docs/WEBHOOKS.md).
 
 ## RouterOS Certificate
 

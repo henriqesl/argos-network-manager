@@ -3,6 +3,8 @@
 import asyncio
 import logging
 
+import app.models  # noqa: F401
+
 from app.core.config import settings
 from app.core.credential_cipher import get_credential_cipher
 from app.core.logging import configure_logging
@@ -13,6 +15,7 @@ from app.db.database import (
 
 from app.workers.heartbeat import PollerHeartbeat
 from app.workers.polling import polling_worker
+from app.workers.notifications import alert_notification_worker
 from app.services.polling import initialize_polling_schedule
 
 logger = logging.getLogger(__name__)
@@ -49,6 +52,7 @@ async def run_poller() -> None:
         )
 
         polling_worker.start()
+        alert_notification_worker.start()
 
         # Remain alive until the process receives Ctrl+C or is stopped.
         await asyncio.Future()
@@ -57,6 +61,7 @@ async def run_poller() -> None:
             "Stopping ARGOS standalone polling worker."
         )
         await polling_worker.stop()
+        await alert_notification_worker.stop()
         await heartbeat.stop()
         await close_database_connection()
 

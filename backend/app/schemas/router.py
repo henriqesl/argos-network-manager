@@ -177,6 +177,11 @@ class RouterResponse(BaseModel):
     cpu_usage_percent: float | None
     memory_usage_percent: float | None
     uptime_seconds: int | None
+    wireguard_peer_count: int | None = None
+    wireguard_active_peer_count: int | None = None
+    wireguard_rx_bytes: int | None = None
+    wireguard_tx_bytes: int | None = None
+    wireguard_last_collected_at: datetime | None = None
 
     last_checked_at: datetime | None
     last_seen_at: datetime | None

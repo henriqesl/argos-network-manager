@@ -13,6 +13,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+import app.models  # noqa: F401
+
 from app.core.config import settings
 from app.core.credential_cipher import get_credential_cipher
 from app.core.logging import configure_logging

@@ -1,4 +1,4 @@
-import { Database } from "lucide-react";
+import { BellRing, Database } from "lucide-react";
 
 import { API_BASE_URL } from "../api/client";
 import { REFRESH_INTERVAL_OPTIONS } from "../hooks/useRefreshPreference";
@@ -121,6 +121,46 @@ export function SettingsPage({
         <p className="mt-4 text-xs text-slate-600">
           {t("settings.localNotice")}
         </p>
+      </section>
+
+      <section className="border-t border-white/[0.08] pt-5 xl:col-span-2">
+        <div className="flex items-start gap-3">
+          <BellRing className="mt-0.5 size-5 text-amber-300" />
+          <div>
+            <h2 className="font-semibold text-white">
+              {t("settings.webhookTitle")}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {t("settings.webhookDescription")}
+            </p>
+          </div>
+        </div>
+
+        <dl className="mt-6 grid gap-px overflow-hidden rounded-lg border border-white/[0.06] bg-white/[0.06] sm:grid-cols-3">
+          {[
+            [
+              "settings.webhookState",
+              monitoringStatus?.alert_webhook_enabled
+                ? t("settings.enabled")
+                : t("settings.disabled"),
+            ],
+            [
+              "settings.pendingDeliveries",
+              monitoringStatus?.alert_notifications_pending ?? 0,
+            ],
+            [
+              "settings.deadDeliveries",
+              monitoringStatus?.alert_notifications_dead ?? 0,
+            ],
+          ].map(([labelKey, value]) => (
+            <div key={labelKey} className="bg-slate-950/80 p-4">
+              <dt className="text-xs text-slate-500">{t(labelKey)}</dt>
+              <dd className="mt-2 text-lg font-semibold text-slate-200">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       {currentUser.role === "administrator" && (

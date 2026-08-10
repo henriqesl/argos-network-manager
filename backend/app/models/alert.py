@@ -24,6 +24,7 @@ class AlertType(str, Enum):
     POLLING_FAILURES = "polling_failures"
     CERTIFICATE_EXPIRING = "certificate_expiring"
     ROUTEROS_OUTDATED = "routeros_outdated"
+    WIREGUARD_PEER_INACTIVE = "wireguard_peer_inactive"
 
 
 class AlertSeverity(str, Enum):
@@ -45,7 +46,8 @@ class Alert(Base):
         CheckConstraint(
             "alert_type IN ('router_offline', 'cpu_high', "
             "'memory_high', 'polling_failures', "
-            "'certificate_expiring', 'routeros_outdated')",
+            "'certificate_expiring', 'routeros_outdated', "
+            "'wireguard_peer_inactive')",
             name="ck_alerts_alert_type",
         ),
         CheckConstraint(
