@@ -158,6 +158,7 @@ export function AlertsPage({ canAcknowledge }) {
               "polling_failures",
               "certificate_expiring",
               "routeros_outdated",
+              "wireguard_peer_inactive",
             ].map((type) => (
               <option key={type} value={type}>{t(`alerts.types.${type}`)}</option>
             ))}

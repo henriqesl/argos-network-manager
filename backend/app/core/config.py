@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -152,6 +153,23 @@ class Settings(BaseSettings):
         default="7.20", pattern=r"^\d+\.\d+(?:\.\d+)?$"
     )
 
+    metrics_retention_days: int = Field(default=30, ge=1, le=365)
+    metrics_max_chart_points: int = Field(default=240, ge=24, le=1000)
+    wireguard_active_handshake_seconds: int = Field(
+        default=180, ge=30, le=86400
+    )
+
+    alert_webhook_url: str | None = None
+    alert_webhook_secret: SecretStr | None = None
+    alert_webhook_timeout_seconds: float = Field(
+        default=5.0, ge=1.0, le=30.0
+    )
+    alert_webhook_max_attempts: int = Field(default=5, ge=1, le=20)
+    alert_webhook_batch_size: int = Field(default=20, ge=1, le=100)
+    alert_webhook_tick_seconds: float = Field(
+        default=5.0, ge=1.0, le=300.0
+    )
+
     polling_enabled: bool = True
     log_level: str = "INFO"
 
@@ -176,6 +194,39 @@ class Settings(BaseSettings):
                 "SESSION_TOUCH_INTERVAL_SECONDS must be shorter "
                 "than SESSION_IDLE_TIMEOUT_MINUTES."
             )
+
+        if self.alert_webhook_url and (
+            self.alert_webhook_secret is None
+            or not self.alert_webhook_secret.get_secret_value().strip()
+        ):
+            raise ValueError(
+                "ALERT_WEBHOOK_SECRET is required when "
+                "ALERT_WEBHOOK_URL is configured."
+            )
+
+        if self.alert_webhook_url:
+            parsed_webhook = urlsplit(self.alert_webhook_url)
+            if (
+                parsed_webhook.hostname is None
+                or parsed_webhook.username is not None
+                or parsed_webhook.password is not None
+            ):
+                raise ValueError(
+                    "ALERT_WEBHOOK_URL must be an absolute URL without "
+                    "embedded credentials."
+                )
+            local_hosts = {"localhost", "127.0.0.1", "::1"}
+            is_local_development = (
+                self.environment in {"development", "test"}
+                and parsed_webhook.hostname in local_hosts
+            )
+            if parsed_webhook.scheme != "https" and not (
+                parsed_webhook.scheme == "http" and is_local_development
+            ):
+                raise ValueError(
+                    "ALERT_WEBHOOK_URL must use HTTPS outside local "
+                    "development."
+                )
 
         return self
 

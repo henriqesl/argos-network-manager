@@ -9,6 +9,8 @@ from app.core.config import settings
 from app.models.alert import AlertSeverity, AlertType
 from app.models.router import Router
 from app.repositories.alert import AlertRepository
+from app.repositories.notification import AlertNotificationRepository
+from app.services.observability import summarize_wireguard_peers
 
 if TYPE_CHECKING:
     from app.services.polling import RouterPollingResult
@@ -46,6 +48,7 @@ async def evaluate_polling_alerts(
     router: Router,
     result: RouterPollingResult,
     consecutive_failures: int,
+    notification_repository: AlertNotificationRepository | None = None,
 ) -> None:
     """Update alert lifecycles from one accepted polling result."""
 
@@ -53,6 +56,7 @@ async def evaluate_polling_alerts(
     if result.status in {"offline", "online"}:
         await _set_condition(
             repository,
+            notification_repository=notification_repository,
             router=router,
             alert_type=AlertType.ROUTER_OFFLINE,
             severity=AlertSeverity.CRITICAL,
@@ -63,6 +67,7 @@ async def evaluate_polling_alerts(
         )
     await _set_condition(
         repository,
+        notification_repository=notification_repository,
         router=router,
         alert_type=AlertType.POLLING_FAILURES,
         severity=AlertSeverity.CRITICAL,
@@ -83,6 +88,7 @@ async def evaluate_polling_alerts(
     if result.snapshot.cpu_usage_percent is not None:
         await _set_condition(
             repository,
+            notification_repository=notification_repository,
             router=router,
             alert_type=AlertType.CPU_HIGH,
             severity=AlertSeverity.WARNING,
@@ -97,6 +103,7 @@ async def evaluate_polling_alerts(
     if result.snapshot.memory_usage_percent is not None:
         await _set_condition(
             repository,
+            notification_repository=notification_repository,
             router=router,
             alert_type=AlertType.MEMORY_HIGH,
             severity=AlertSeverity.WARNING,
@@ -115,6 +122,7 @@ async def evaluate_polling_alerts(
     days_remaining = math.ceil(seconds_remaining / 86400)
     await _set_condition(
         repository,
+        notification_repository=notification_repository,
         router=router,
         alert_type=AlertType.CERTIFICATE_EXPIRING,
         severity=AlertSeverity.WARNING,
@@ -134,6 +142,7 @@ async def evaluate_polling_alerts(
     if version_outdated is not None:
         await _set_condition(
             repository,
+            notification_repository=notification_repository,
             router=router,
             alert_type=AlertType.ROUTEROS_OUTDATED,
             severity=AlertSeverity.WARNING,
@@ -145,10 +154,31 @@ async def evaluate_polling_alerts(
             observed_at=observed_at,
         )
 
+    if result.snapshot.wireguard_peers is not None:
+        wireguard = summarize_wireguard_peers(
+            result.snapshot.wireguard_peers,
+            active_threshold=settings.wireguard_active_handshake_seconds,
+        )
+        inactive_count = (
+            wireguard.peer_count - wireguard.active_peer_count
+        )
+        await _set_condition(
+            repository,
+            notification_repository=notification_repository,
+            router=router,
+            alert_type=AlertType.WIREGUARD_PEER_INACTIVE,
+            severity=AlertSeverity.WARNING,
+            active=wireguard.peer_count > 0 and inactive_count > 0,
+            observed_value=float(inactive_count),
+            threshold_value=0.0,
+            observed_at=observed_at,
+        )
+
 
 async def _set_condition(
     repository: AlertRepository,
     *,
+    notification_repository: AlertNotificationRepository | None,
     router: Router,
     alert_type: AlertType,
     severity: AlertSeverity,
@@ -160,7 +190,8 @@ async def _set_condition(
     threshold_text: str | None = None,
 ) -> None:
     if active:
-        await repository.open_or_refresh(
+        was_active = await repository.get_active(router.id, alert_type)
+        alert = await repository.open_or_refresh(
             router_id=router.id,
             router_name=router.name,
             alert_type=alert_type,
@@ -171,9 +202,21 @@ async def _set_condition(
             threshold_text=threshold_text,
             triggered_at=observed_at,
         )
+        if was_active is None and notification_repository is not None:
+            await notification_repository.enqueue(
+                alert=alert,
+                event_type="opened",
+                occurred_at=observed_at,
+            )
     else:
-        await repository.resolve_active(
+        alert = await repository.resolve_active(
             router_id=router.id,
             alert_type=alert_type,
             resolved_at=observed_at,
         )
+        if alert is not None and notification_repository is not None:
+            await notification_repository.enqueue(
+                alert=alert,
+                event_type="resolved",
+                occurred_at=observed_at,
+            )

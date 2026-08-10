@@ -17,7 +17,13 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { MobileNavigation } from "./components/MobileNavigation";
 import { LoginPage } from "./components/LoginPage";
@@ -30,11 +36,17 @@ import { useI18n } from "./i18n/useI18n";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AuditPage } from "./pages/AuditPage";
 import { AlertsPage } from "./pages/AlertsPage";
-import { MonitoringPage } from "./pages/MonitoringPage";
 import { RouterInventoryPage } from "./pages/RouterInventoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { getRouterStatus } from "./utils/routerPresentation";
 import { useAuth } from "./auth/useAuth";
+
+
+const MonitoringPage = lazy(() => (
+  import("./pages/MonitoringPage").then((module) => ({
+    default: module.MonitoringPage,
+  }))
+));
 
 
 const navigationItems = [
@@ -661,13 +673,22 @@ function OperationsWorkspace({ user, onLogout }) {
             )}
 
             {activeSection === "monitoring" && (
-              <MonitoringPage
-                canPoll={canPoll}
-                monitoringStatus={monitoringStatus}
-                onRefresh={() => {
-                  return refresh({ silent: true });
-                }}
-              />
+              <Suspense
+                fallback={(
+                  <div className="grid min-h-64 place-items-center">
+                    <LoaderCircle className="size-6 animate-spin text-emerald-400" />
+                  </div>
+                )}
+              >
+                <MonitoringPage
+                  canPoll={canPoll}
+                  monitoringStatus={monitoringStatus}
+                  routers={routers}
+                  onRefresh={() => {
+                    return refresh({ silent: true });
+                  }}
+                />
+              </Suspense>
             )}
 
             {activeSection === "alerts" && (

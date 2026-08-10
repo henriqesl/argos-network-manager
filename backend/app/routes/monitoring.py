@@ -5,6 +5,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
     Request,
     status,
 )
@@ -25,9 +26,19 @@ from app.repositories.polling_worker import (
     PollingWorkerRepository,
 )
 from app.repositories.router import RouterRepository
+from app.repositories.observability import ObservabilityRepository
+from app.repositories.notification import AlertNotificationRepository
 from app.schemas.monitoring import (
+    MetricHistoryResponse,
+    MetricRange,
     MonitoringStatusResponse,
     PollingRequestResponse,
+    WireGuardPeerResponse,
+    WireGuardTelemetryResponse,
+)
+from app.services.observability import (
+    downsample_metric_samples,
+    is_wireguard_peer_active,
 )
 
 
@@ -36,6 +47,14 @@ router = APIRouter(
     tags=["Monitoring"],
     dependencies=[Depends(require_viewer)],
 )
+
+
+METRIC_RANGE_DELTAS = {
+    MetricRange.ONE_HOUR: timedelta(hours=1),
+    MetricRange.ONE_DAY: timedelta(days=1),
+    MetricRange.SEVEN_DAYS: timedelta(days=7),
+    MetricRange.THIRTY_DAYS: timedelta(days=30),
+}
 
 
 @router.get(
@@ -62,6 +81,9 @@ async def get_monitoring_status(
             seconds=settings.poller_heartbeat_stale_seconds
         ),
     )
+    notification_counts = await AlertNotificationRepository(
+        session
+    ).get_status_counts()
 
     return MonitoringStatusResponse(
         polling_enabled=settings.polling_enabled,
@@ -81,9 +103,90 @@ async def get_monitoring_status(
         poll_interval_seconds=settings.poll_interval_seconds,
         last_started_at=overview.last_started_at,
         last_finished_at=overview.last_finished_at,
+        alert_webhook_enabled=bool(settings.alert_webhook_url),
+        alert_notifications_pending=notification_counts.get("pending", 0),
+        alert_notifications_dead=notification_counts.get("dead", 0),
     )
 
 
+@router.get(
+    "/routers/{router_id}/metrics",
+    response_model=MetricHistoryResponse,
+)
+async def get_router_metric_history(
+    router_id: int,
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    metric_range: Annotated[
+        MetricRange, Query(alias="range")
+    ] = MetricRange.ONE_DAY,
+) -> MetricHistoryResponse:
+    """Return bounded historical chart data for one router."""
+
+    if await RouterRepository(session).get_by_id(router_id) is None:
+        raise HTTPException(status_code=404, detail="Router not found.")
+
+    to_at = datetime.now(timezone.utc)
+    from_at = to_at - METRIC_RANGE_DELTAS[metric_range]
+    samples = await ObservabilityRepository(session).list_metric_samples(
+        router_id=router_id, since=from_at
+    )
+    return MetricHistoryResponse(
+        router_id=router_id,
+        range=metric_range,
+        from_at=from_at,
+        to_at=to_at,
+        sample_count=len(samples),
+        points=downsample_metric_samples(
+            samples, max_points=settings.metrics_max_chart_points
+        ),
+    )
+
+
+@router.get(
+    "/routers/{router_id}/wireguard",
+    response_model=WireGuardTelemetryResponse,
+)
+async def get_router_wireguard_telemetry(
+    router_id: int,
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> WireGuardTelemetryResponse:
+    """Return current safe WireGuard peer telemetry for one router."""
+
+    router_record = await RouterRepository(session).get_by_id(router_id)
+    if router_record is None:
+        raise HTTPException(status_code=404, detail="Router not found.")
+
+    peers = await ObservabilityRepository(session).list_wireguard_peers(
+        router_id=router_id
+    )
+    peer_responses = [
+        WireGuardPeerResponse(
+            display_name=peer.display_name,
+            interface_name=peer.interface_name,
+            disabled=peer.disabled,
+            active=is_wireguard_peer_active(
+                disabled=peer.disabled,
+                last_handshake_seconds=peer.last_handshake_seconds,
+                threshold=settings.wireguard_active_handshake_seconds,
+            ),
+            last_handshake_seconds=peer.last_handshake_seconds,
+            rx_bytes=peer.rx_bytes,
+            tx_bytes=peer.tx_bytes,
+            collected_at=peer.collected_at,
+        )
+        for peer in peers
+    ]
+    enabled_peers = [peer for peer in peer_responses if not peer.disabled]
+    return WireGuardTelemetryResponse(
+        router_id=router_id,
+        available=router_record.wireguard_last_collected_at is not None,
+        active_threshold_seconds=(
+            settings.wireguard_active_handshake_seconds
+        ),
+        peer_count=len(enabled_peers),
+        active_peer_count=sum(peer.active for peer in enabled_peers),
+        peers=peer_responses,
+    )
 @router.post(
     "/poll",
     response_model=PollingRequestResponse,

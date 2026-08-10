@@ -130,6 +130,26 @@ class Router(Base):
         nullable=True,
     )
 
+    wireguard_peer_count: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+
+    wireguard_active_peer_count: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+
+    wireguard_rx_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
+
+    wireguard_tx_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
+
+    wireguard_last_collected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     last_checked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

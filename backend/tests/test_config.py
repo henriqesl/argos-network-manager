@@ -34,3 +34,33 @@ def test_rejects_invalid_routeros_minimum_version() -> None:
             credential_encryption_key="test-only-key",
             routeros_minimum_version="latest",
         )
+
+
+def test_requires_secret_for_configured_alert_webhook() -> None:
+    with pytest.raises(ValidationError, match="ALERT_WEBHOOK_SECRET"):
+        Settings(
+            credential_encryption_key="test-only-key",
+            alert_webhook_url="https://hooks.example.test/argos",
+            alert_webhook_secret="",
+        )
+
+
+def test_rejects_plain_http_webhook_in_production() -> None:
+    with pytest.raises(ValidationError, match="must use HTTPS"):
+        Settings(
+            credential_encryption_key="test-only-key",
+            environment="production",
+            alert_webhook_url="http://hooks.example.test/argos",
+            alert_webhook_secret="test-secret",
+        )
+
+
+def test_allows_plain_http_webhook_only_on_local_development() -> None:
+    configured = Settings(
+        credential_encryption_key="test-only-key",
+        environment="development",
+        alert_webhook_url="http://127.0.0.1:9000/argos",
+        alert_webhook_secret="test-secret",
+    )
+
+    assert configured.alert_webhook_url.endswith("/argos")

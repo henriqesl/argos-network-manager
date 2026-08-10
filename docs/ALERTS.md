@@ -14,6 +14,7 @@ represents a polling result that failed to persist.
 | `memory_high` | Memory usage at or above 90% | Warning | Online poll below 90% |
 | `certificate_expiring` | Certificate expires within 30 days | Warning | Expiration moves beyond the threshold |
 | `routeros_outdated` | Version is below the configured minimum | Warning | Version meets the configured minimum |
+| `wireguard_peer_inactive` | At least one enabled peer has no recent handshake | Warning | All enabled peers have a recent handshake |
 
 Thresholds are configured with `ALERT_CPU_THRESHOLD_PERCENT`,
 `ALERT_MEMORY_THRESHOLD_PERCENT` and
@@ -50,5 +51,6 @@ same router and alert type.
 access and a valid CSRF token. Successful acknowledgement is written to the
 immutable audit history as `alert_acknowledged`.
 
-This release provides in-application alert management. Email, webhook and other
-external notification channels are not included.
+Alert opening and resolution can be delivered through the persistent,
+HMAC-signed webhook outbox documented in [Alert Webhooks](WEBHOOKS.md). Email
+and messaging-specific channels remain future integrations.

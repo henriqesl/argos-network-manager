@@ -19,6 +19,8 @@ from app.polling.policies import (
 )
 from app.repositories.router import RouterRepository
 from app.repositories.alert import AlertRepository
+from app.repositories.observability import ObservabilityRepository
+from app.repositories.notification import AlertNotificationRepository
 from app.services.routeros import (
     RouterOSConnectionError,
     RouterOSDataError,
@@ -28,6 +30,7 @@ from app.services.routeros import (
     collect_router_snapshot,
 )
 from app.services.alerts import evaluate_polling_alerts
+from app.services.observability import summarize_wireguard_peers
 
 logger = logging.getLogger(__name__)
 
@@ -281,6 +284,12 @@ async def persist_polling_results(
     async with AsyncSessionFactory() as session:
         repository = RouterRepository(session)
         alert_repository = AlertRepository(session)
+        observability_repository = ObservabilityRepository(session)
+        notification_repository = (
+            AlertNotificationRepository(session)
+            if settings.alert_webhook_url
+            else None
+        )
 
         try:
             for result in results:
@@ -329,6 +338,8 @@ async def persist_polling_results(
                     "poll_lease_owner": None,
                 }
 
+                wireguard_summary = None
+
                 if result.snapshot is not None:
                     updates.update(
                         {
@@ -354,6 +365,37 @@ async def persist_polling_results(
                             ),
                         }
                     )
+                    if result.snapshot.wireguard_peers is not None:
+                        wireguard_summary = summarize_wireguard_peers(
+                            result.snapshot.wireguard_peers,
+                            active_threshold=(
+                                settings.wireguard_active_handshake_seconds
+                            ),
+                        )
+                        updates.update(
+                            {
+                                "wireguard_peer_count": (
+                                    wireguard_summary.peer_count
+                                ),
+                                "wireguard_active_peer_count": (
+                                    wireguard_summary.active_peer_count
+                                ),
+                                "wireguard_rx_bytes": (
+                                    wireguard_summary.rx_bytes
+                                ),
+                                "wireguard_tx_bytes": (
+                                    wireguard_summary.tx_bytes
+                                ),
+                                "wireguard_last_collected_at": (
+                                    result.snapshot.checked_at
+                                ),
+                            }
+                        )
+                        await observability_repository.replace_wireguard_peers(
+                            router_id=router.id,
+                            peers=result.snapshot.wireguard_peers,
+                            collected_at=result.snapshot.checked_at,
+                        )
 
                 await repository.update_router(
                     router,
@@ -364,7 +406,55 @@ async def persist_polling_results(
                     router=router,
                     result=result,
                     consecutive_failures=consecutive_failures,
+                    notification_repository=notification_repository,
                 )
+                await observability_repository.add_metric_sample(
+                    router_id=router.id,
+                    collected_at=result.checked_at,
+                    status=result.status,
+                    cpu_usage_percent=(
+                        result.snapshot.cpu_usage_percent
+                        if result.snapshot is not None
+                        else None
+                    ),
+                    memory_usage_percent=(
+                        result.snapshot.memory_usage_percent
+                        if result.snapshot is not None
+                        else None
+                    ),
+                    uptime_seconds=(
+                        result.snapshot.uptime_seconds
+                        if result.snapshot is not None
+                        else None
+                    ),
+                    poll_duration_ms=result.duration_ms,
+                    wireguard_peer_count=(
+                        wireguard_summary.peer_count
+                        if wireguard_summary is not None
+                        else None
+                    ),
+                    wireguard_active_peer_count=(
+                        wireguard_summary.active_peer_count
+                        if wireguard_summary is not None
+                        else None
+                    ),
+                    wireguard_rx_bytes=(
+                        wireguard_summary.rx_bytes
+                        if wireguard_summary is not None
+                        else None
+                    ),
+                    wireguard_tx_bytes=(
+                        wireguard_summary.tx_bytes
+                        if wireguard_summary is not None
+                        else None
+                    ),
+                )
+
+            await observability_repository.prune_metric_samples(
+                before=datetime.now(timezone.utc) - timedelta(
+                    days=settings.metrics_retention_days
+                )
+            )
 
             await session.commit()
 

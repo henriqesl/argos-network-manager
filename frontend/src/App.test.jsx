@@ -81,6 +81,14 @@ vi.mock("./hooks/useFleetDashboard", () => ({
 vi.mock("./services/monitoringService", () => ({
   monitoringService: {
     triggerPolling: vi.fn(),
+    getRouterMetrics: vi.fn().mockResolvedValue({
+      sample_count: 0,
+      points: [],
+    }),
+    getRouterWireGuard: vi.fn().mockResolvedValue({
+      available: false,
+      peers: [],
+    }),
   },
 }));
 
@@ -129,7 +137,7 @@ describe("operations workspace", () => {
     authState.user.role = "operator";
   });
 
-  it("navigates between functional workspace sections", () => {
+  it("navigates between functional workspace sections", async () => {
     renderApp();
 
     expect(screen.getByRole("heading", {
@@ -149,8 +157,10 @@ describe("operations workspace", () => {
       name: "Monitoramento",
     }));
 
-    expect(screen.getByRole("heading", {
+    expect(await screen.findByRole("heading", {
       name: "Fila de coleta",
+    }, {
+      timeout: 5_000,
     })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", {
@@ -223,7 +233,7 @@ describe("operations workspace", () => {
 
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", {
+    fireEvent.click(await screen.findByRole("button", {
       name: "Solicitar coleta da frota",
     }));
 
@@ -237,11 +247,15 @@ describe("operations workspace", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("hides mutation controls from viewer accounts", () => {
+  it("hides mutation controls from viewer accounts", async () => {
     authState.user.role = "viewer";
     window.location.hash = "#monitoring";
 
     renderApp();
+
+    await screen.findByRole("heading", {
+      name: "Fila de coleta",
+    });
 
     expect(screen.queryByRole("button", {
       name: "Solicitar coleta da frota",

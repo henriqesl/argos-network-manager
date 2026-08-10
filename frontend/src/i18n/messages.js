@@ -89,6 +89,35 @@ export const messages = {
     "monitoring.activityDescription":
       "Timestamps consolidados da frota.",
     "monitoring.seconds": "segundos",
+    "monitoring.historyTitle": "Histórico de métricas",
+    "monitoring.historyDescription":
+      "Uso de recursos, disponibilidade e peers ativos por período.",
+    "monitoring.selectRouter": "Selecionar roteador",
+    "monitoring.noRouters": "Nenhum roteador ativo",
+    "monitoring.loadingHistory": "Carregando histórico",
+    "monitoring.emptyHistory": "Ainda não existem amostras neste período.",
+    "monitoring.observabilityError":
+      "Não foi possível carregar os dados de observabilidade.",
+    "monitoring.resourcesTitle": "CPU e memória",
+    "monitoring.samples": "amostras coletadas",
+    "monitoring.connectivityTitle": "Disponibilidade e WireGuard",
+    "monitoring.connectivityDescription":
+      "Disponibilidade do equipamento e peers com handshake recente.",
+    "monitoring.availability": "Disponibilidade",
+    "monitoring.activePeers": "Peers ativos",
+    "monitoring.wireguardDescription":
+      "Estado operacional sem exposição de chaves ou endpoints.",
+    "monitoring.wireguardUnavailable":
+      "A telemetria WireGuard ainda não foi coletada ou o usuário da API não possui acesso.",
+    "monitoring.noPeers": "Nenhum peer WireGuard configurado.",
+    "monitoring.peer": "Peer",
+    "monitoring.interface": "Interface",
+    "monitoring.handshake": "Último handshake",
+    "monitoring.state": "Estado",
+    "monitoring.active": "ativo",
+    "monitoring.inactive": "inativo",
+    "monitoring.disabled": "desativado",
+    "monitoring.never": "nunca",
 
     "settings.languageTitle": "Idioma da interface",
     "settings.languageDescription":
@@ -104,6 +133,14 @@ export const messages = {
     "settings.pollingMode": "Modo de coleta",
     "settings.localNotice":
       "Estas preferências são armazenadas somente neste navegador.",
+    "settings.webhookTitle": "Entrega externa de alertas",
+    "settings.webhookDescription":
+      "Estado da fila persistida de webhooks assinados.",
+    "settings.webhookState": "Webhook",
+    "settings.pendingDeliveries": "Entregas pendentes",
+    "settings.deadDeliveries": "Entregas esgotadas",
+    "settings.enabled": "Habilitado",
+    "settings.disabled": "Desabilitado",
 
     "users.title": "Contas e permissões",
     "users.description": "Gerencie o acesso ao workspace ARGOS.",
@@ -181,6 +218,7 @@ export const messages = {
     "alerts.types.polling_failures": "Falhas consecutivas de coleta",
     "alerts.types.certificate_expiring": "Certificado próximo do vencimento",
     "alerts.types.routeros_outdated": "Versão RouterOS desatualizada",
+    "alerts.types.wireguard_peer_inactive": "Peer WireGuard inativo",
     "alerts.severity.warning": "Atenção",
     "alerts.severity.critical": "Crítico",
     "audit.targets.user": "Conta",
@@ -343,6 +381,35 @@ export const messages = {
     "monitoring.activityDescription":
       "Consolidated timestamps for the fleet.",
     "monitoring.seconds": "seconds",
+    "monitoring.historyTitle": "Metric history",
+    "monitoring.historyDescription":
+      "Resource usage, availability and active peers by period.",
+    "monitoring.selectRouter": "Select router",
+    "monitoring.noRouters": "No active routers",
+    "monitoring.loadingHistory": "Loading history",
+    "monitoring.emptyHistory": "There are no samples in this period yet.",
+    "monitoring.observabilityError":
+      "Unable to load observability data.",
+    "monitoring.resourcesTitle": "CPU and memory",
+    "monitoring.samples": "collected samples",
+    "monitoring.connectivityTitle": "Availability and WireGuard",
+    "monitoring.connectivityDescription":
+      "Device availability and peers with a recent handshake.",
+    "monitoring.availability": "Availability",
+    "monitoring.activePeers": "Active peers",
+    "monitoring.wireguardDescription":
+      "Operational state without exposing keys or endpoints.",
+    "monitoring.wireguardUnavailable":
+      "WireGuard telemetry has not been collected or the API user cannot access it.",
+    "monitoring.noPeers": "No WireGuard peers are configured.",
+    "monitoring.peer": "Peer",
+    "monitoring.interface": "Interface",
+    "monitoring.handshake": "Last handshake",
+    "monitoring.state": "State",
+    "monitoring.active": "active",
+    "monitoring.inactive": "inactive",
+    "monitoring.disabled": "disabled",
+    "monitoring.never": "never",
 
     "settings.languageTitle": "Interface language",
     "settings.languageDescription":
@@ -358,6 +425,14 @@ export const messages = {
     "settings.pollingMode": "Polling mode",
     "settings.localNotice":
       "These preferences are stored only in this browser.",
+    "settings.webhookTitle": "External alert delivery",
+    "settings.webhookDescription":
+      "Status of the persistent signed webhook queue.",
+    "settings.webhookState": "Webhook",
+    "settings.pendingDeliveries": "Pending deliveries",
+    "settings.deadDeliveries": "Exhausted deliveries",
+    "settings.enabled": "Enabled",
+    "settings.disabled": "Disabled",
 
     "users.title": "Accounts and permissions",
     "users.description": "Manage access to the ARGOS workspace.",
@@ -435,6 +510,7 @@ export const messages = {
     "alerts.types.polling_failures": "Consecutive polling failures",
     "alerts.types.certificate_expiring": "Certificate expiring soon",
     "alerts.types.routeros_outdated": "Outdated RouterOS version",
+    "alerts.types.wireguard_peer_inactive": "Inactive WireGuard peer",
     "alerts.severity.warning": "Warning",
     "alerts.severity.critical": "Critical",
     "audit.targets.user": "Account",

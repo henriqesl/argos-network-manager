@@ -17,6 +17,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 
 const serviceMocks = vi.hoisted(() => ({
   getById: vi.fn(),
+  getRouterWireGuard: vi.fn(),
   triggerRouterPolling: vi.fn(),
 }));
 
@@ -28,6 +29,8 @@ vi.mock("../services/routerService", () => ({
 
 vi.mock("../services/monitoringService", () => ({
   monitoringService: {
+    getRouterWireGuard:
+      serviceMocks.getRouterWireGuard,
     triggerRouterPolling:
       serviceMocks.triggerRouterPolling,
   },
@@ -87,6 +90,10 @@ describe("RouterDetailDrawer polling", () => {
     vi.clearAllMocks();
     serviceMocks.triggerRouterPolling.mockResolvedValue({
       queued: 1,
+    });
+    serviceMocks.getRouterWireGuard.mockResolvedValue({
+      available: false,
+      peers: [],
     });
   });
 

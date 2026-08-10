@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import logging
 import re
 import ssl
 from dataclasses import dataclass
@@ -9,6 +11,9 @@ from typing import Any
 import routeros_api
 
 from app.core.config import BACKEND_DIR, settings
+
+
+logger = logging.getLogger(__name__)
 
 
 UPTIME_UNIT_SECONDS = {
@@ -51,6 +56,20 @@ class RouterSnapshot:
     memory_usage_percent: float | None
     uptime_seconds: int | None
     checked_at: datetime
+    wireguard_peers: tuple["WireGuardPeerSnapshot", ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class WireGuardPeerSnapshot:
+    """Non-sensitive operational values collected for a WireGuard peer."""
+
+    peer_reference: str
+    display_name: str
+    interface_name: str | None
+    disabled: bool
+    last_handshake_seconds: int | None
+    rx_bytes: int
+    tx_bytes: int
 
 
 def resolve_ca_file() -> Path:
@@ -163,6 +182,62 @@ def optional_int(value: Any) -> int | None:
         ) from exc
 
 
+def routeros_boolean(value: Any) -> bool:
+    """Normalize a RouterOS boolean value."""
+
+    return str(value).strip().lower() in {"true", "yes", "1"}
+
+
+def parse_wireguard_handshake_seconds(value: Any) -> int | None:
+    """Convert RouterOS WireGuard handshake age to seconds."""
+
+    normalized = optional_text(value)
+    if normalized is None or normalized.lower() in {"never", "none"}:
+        return None
+
+    if normalized.isdigit():
+        return int(normalized)
+
+    return parse_uptime_seconds(normalized)
+
+
+def parse_wireguard_peers(
+    records: list[dict[str, Any]],
+) -> tuple[WireGuardPeerSnapshot, ...]:
+    """Build safe peer snapshots without retaining keys or endpoints."""
+
+    peers: list[WireGuardPeerSnapshot] = []
+    for position, record in enumerate(records, start=1):
+        routeros_id = optional_text(record.get(".id"))
+        public_key = optional_text(record.get("public-key"))
+        reference_source = routeros_id or public_key or f"peer-{position}"
+        peer_reference = hashlib.sha256(
+            reference_source.encode("utf-8")
+        ).hexdigest()
+        interface_name = optional_text(record.get("interface"))
+        display_name = (
+            optional_text(record.get("name"))
+            or optional_text(record.get("comment"))
+            or interface_name
+            or f"Peer {position}"
+        )
+        peers.append(
+            WireGuardPeerSnapshot(
+                peer_reference=peer_reference,
+                display_name=display_name[:100],
+                interface_name=interface_name,
+                disabled=routeros_boolean(record.get("disabled")),
+                last_handshake_seconds=parse_wireguard_handshake_seconds(
+                    record.get("last-handshake")
+                ),
+                rx_bytes=optional_int(record.get("rx")) or 0,
+                tx_bytes=optional_int(record.get("tx")) or 0,
+            )
+        )
+
+    return tuple(peers)
+
+
 def calculate_memory_usage_percent(
     total_memory: int | None,
     free_memory: int | None,
@@ -270,6 +345,20 @@ def collect_router_snapshot_sync(
             resource_data.get("free-memory")
         )
 
+        try:
+            wireguard_peers = parse_wireguard_peers(
+                api.get_resource(
+                    "/interface/wireguard/peers"
+                ).get()
+            )
+        except Exception:
+            # Older devices or restricted API users may not expose peers.
+            logger.debug(
+                "WireGuard telemetry is unavailable for router %s.",
+                management_ip,
+            )
+            wireguard_peers = None
+
         return RouterSnapshot(
             model=optional_text(
                 resource_data.get("board-name")
@@ -291,6 +380,7 @@ def collect_router_snapshot_sync(
             uptime_seconds=parse_uptime_seconds(
                 optional_text(resource_data.get("uptime"))
             ),
+            wireguard_peers=wireguard_peers,
             checked_at=datetime.now(timezone.utc),
         )
 
