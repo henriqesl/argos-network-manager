@@ -29,6 +29,7 @@ function formatDateTime(value, locale) {
 
 
 export function MonitoringPage({
+  canPoll,
   monitoringStatus,
   onRefresh,
 }) {
@@ -100,22 +101,24 @@ export function MonitoringPage({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isRequesting}
-          onClick={requestFleetPolling}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={[
-              "size-4",
-              isRequesting ? "animate-spin" : "",
-            ].join(" ")}
-          />
-          {isRequesting
-            ? t("monitoring.requesting")
-            : t("monitoring.requestFleet")}
-        </button>
+        {canPoll && (
+          <button
+            type="button"
+            disabled={isRequesting}
+            onClick={requestFleetPolling}
+            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={[
+                "size-4",
+                isRequesting ? "animate-spin" : "",
+              ].join(" ")}
+            />
+            {isRequesting
+              ? t("monitoring.requesting")
+              : t("monitoring.requestFleet")}
+          </button>
+        )}
       </div>
 
       {requestFeedback && (

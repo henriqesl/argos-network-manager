@@ -18,6 +18,20 @@ import { monitoringService } from "./services/monitoringService";
 
 
 const refresh = vi.fn().mockResolvedValue(undefined);
+const authState = vi.hoisted(() => ({
+  user: {
+    id: 1,
+    username: "operator",
+    display_name: "Operations User",
+    role: "operator",
+    is_active: true,
+  },
+  isInitializing: false,
+  initializationError: null,
+  login: vi.fn(),
+  logout: vi.fn(),
+  restoreSession: vi.fn(),
+}));
 
 
 vi.mock("./hooks/useFleetDashboard", () => ({
@@ -70,6 +84,33 @@ vi.mock("./services/monitoringService", () => ({
   },
 }));
 
+vi.mock("./auth/useAuth", () => ({
+  useAuth: () => authState,
+}));
+
+vi.mock("./services/auditService", () => ({
+  auditService: {
+    list: vi.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      offset: 0,
+      limit: 25,
+    }),
+  },
+}));
+
+vi.mock("./services/alertService", () => ({
+  alertService: {
+    list: vi.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      offset: 0,
+      limit: 200,
+    }),
+    acknowledge: vi.fn(),
+  },
+}));
+
 
 function renderApp() {
   return render(
@@ -85,6 +126,7 @@ describe("operations workspace", () => {
     window.location.hash = "";
     refresh.mockClear();
     monitoringService.triggerPolling.mockReset();
+    authState.user.role = "operator";
   });
 
   it("navigates between functional workspace sections", () => {
@@ -109,6 +151,14 @@ describe("operations workspace", () => {
 
     expect(screen.getByRole("heading", {
       name: "Fila de coleta",
+    })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Alertas",
+    }));
+
+    expect(screen.getByRole("heading", {
+      name: "Alertas operacionais",
     })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", {
@@ -185,5 +235,46 @@ describe("operations workspace", () => {
     expect(await screen.findByRole("status"))
       .toHaveTextContent("1 roteadores colocados na fila");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("hides mutation controls from viewer accounts", () => {
+    authState.user.role = "viewer";
+    window.location.hash = "#monitoring";
+
+    renderApp();
+
+    expect(screen.queryByRole("button", {
+      name: "Solicitar coleta da frota",
+    })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Roteadores",
+    }));
+
+    expect(screen.queryByRole("button", {
+      name: "Adicionar roteador",
+    })).not.toBeInTheDocument();
+  });
+
+  it("shows audit navigation only to administrators", async () => {
+    const operatorView = renderApp();
+
+    expect(screen.queryByRole("button", {
+      name: "Auditoria",
+    })).not.toBeInTheDocument();
+    operatorView.unmount();
+
+    authState.user.role = "administrator";
+    const administratorView = renderApp();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Auditoria",
+    }));
+
+    expect(await screen.findByRole("heading", {
+      name: "Histórico de auditoria",
+    })).toBeInTheDocument();
+
+    administratorView.unmount();
   });
 });

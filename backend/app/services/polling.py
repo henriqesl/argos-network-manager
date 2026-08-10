@@ -18,6 +18,7 @@ from app.polling.policies import (
     calculate_next_poll_at,
 )
 from app.repositories.router import RouterRepository
+from app.repositories.alert import AlertRepository
 from app.services.routeros import (
     RouterOSConnectionError,
     RouterOSDataError,
@@ -26,6 +27,7 @@ from app.services.routeros import (
     RouterSnapshot,
     collect_router_snapshot,
 )
+from app.services.alerts import evaluate_polling_alerts
 
 logger = logging.getLogger(__name__)
 
@@ -278,6 +280,7 @@ async def persist_polling_results(
 
     async with AsyncSessionFactory() as session:
         repository = RouterRepository(session)
+        alert_repository = AlertRepository(session)
 
         try:
             for result in results:
@@ -334,6 +337,9 @@ async def persist_polling_results(
                             "routeros_version": (
                                 result.snapshot.routeros_version
                             ),
+                            "certificate_expires_at": (
+                                result.snapshot.certificate_expires_at
+                            ),
                             "cpu_usage_percent": (
                                 result.snapshot.cpu_usage_percent
                             ),
@@ -352,6 +358,12 @@ async def persist_polling_results(
                 await repository.update_router(
                     router,
                     updates,
+                )
+                await evaluate_polling_alerts(
+                    alert_repository,
+                    router=router,
+                    result=result,
+                    consecutive_failures=consecutive_failures,
                 )
 
             await session.commit()

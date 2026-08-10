@@ -46,6 +46,7 @@ class RouterSnapshot:
     model: str | None
     identity: str | None
     routeros_version: str | None
+    certificate_expires_at: datetime
     cpu_usage_percent: float | None
     memory_usage_percent: float | None
     uptime_seconds: int | None
@@ -197,6 +198,21 @@ def get_first_record(
     return records[0]
 
 
+def get_certificate_expiration(connection: Any) -> datetime:
+    """Read the verified peer certificate expiration from the active socket."""
+
+    try:
+        certificate = connection.socket.socket.getpeercert()
+        not_after = certificate["notAfter"]
+        expires_at = ssl.cert_time_to_seconds(not_after)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise RouterOSDataError(
+            "RouterOS returned no valid certificate expiration."
+        ) from exc
+
+    return datetime.fromtimestamp(expires_at, timezone.utc)
+
+
 def collect_router_snapshot_sync(
     *,
     management_ip: str,
@@ -226,6 +242,7 @@ def collect_router_snapshot_sync(
         )
 
         api = connection.get_api()
+        certificate_expires_at = get_certificate_expiration(connection)
 
         identity_records = api.get_resource(
             "/system/identity"
@@ -263,6 +280,7 @@ def collect_router_snapshot_sync(
             routeros_version=optional_text(
                 resource_data.get("version")
             ),
+            certificate_expires_at=certificate_expires_at,
             cpu_usage_percent=optional_float(
                 resource_data.get("cpu-load")
             ),

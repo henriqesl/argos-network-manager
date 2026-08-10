@@ -9,6 +9,8 @@ export const WORKSPACE_SECTIONS = [
   "dashboard",
   "routers",
   "monitoring",
+  "alerts",
+  "audit",
   "settings",
 ];
 

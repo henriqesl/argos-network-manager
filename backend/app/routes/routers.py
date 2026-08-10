@@ -10,6 +10,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Request,
     status,
 )
 from sqlalchemy.exc import IntegrityError
@@ -19,8 +20,18 @@ from app.core.credential_cipher import (
     CredentialCipher,
     get_credential_cipher,
 )
+from app.auth.dependencies import (
+    AuthContext,
+    require_administrator,
+    require_csrf_token,
+    require_viewer,
+)
 
 from app.db.database import get_database_session
+from app.core.request_context import get_request_source_ip
+from app.models.audit import AuditEventType
+from app.repositories.audit import AuditRepository
+from app.repositories.alert import AlertRepository
 from app.repositories.router import RouterRepository
 from app.schemas.router import (
     RouterCreate,
@@ -40,6 +51,7 @@ from app.services.routeros import (
 router = APIRouter(
     prefix="/routers",
     tags=["Routers"],
+    dependencies=[Depends(require_viewer)],
 )
 
 
@@ -110,9 +122,15 @@ async def get_router(
     "",
     response_model=RouterResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(require_administrator),
+        Depends(require_csrf_token),
+    ],
 )
 async def create_router(
     payload: RouterCreate,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -182,6 +200,9 @@ async def create_router(
             model=router_snapshot.model,
             identity=router_snapshot.identity,
             routeros_version=router_snapshot.routeros_version,
+            certificate_expires_at=(
+                router_snapshot.certificate_expires_at
+            ),
             cpu_usage_percent=router_snapshot.cpu_usage_percent,
             memory_usage_percent=(
                 router_snapshot.memory_usage_percent
@@ -199,6 +220,19 @@ async def create_router(
         )
 
         await session.flush()
+
+        await AuditRepository(session).record_event(
+            event_type=AuditEventType.ROUTER_CREATED,
+            actor=context.user,
+            source_ip=get_request_source_ip(request),
+            target_type="router",
+            target_id=router_record.id,
+            target_label=router_record.name,
+            details={
+                "management_ip": router_record.management_ip,
+                "api_port": router_record.api_port,
+            },
+        )
 
         await session.commit()
         await session.refresh(router_record)
@@ -220,10 +254,16 @@ async def create_router(
 @router.patch(
     "/{router_id}",
     response_model=RouterResponse,
+    dependencies=[
+        Depends(require_administrator),
+        Depends(require_csrf_token),
+    ],
 )
 async def update_router(
     router_id: int,
     payload: RouterUpdate,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -248,6 +288,9 @@ async def update_router(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No fields were provided for update.",
         )
+
+    changed_fields = sorted(updates)
+    was_active = router_record.is_active
 
     if "is_active" in updates:
         if updates["is_active"] is False:
@@ -279,6 +322,30 @@ async def update_router(
         updates,
     )
 
+    was_deactivated = was_active and not router_record.is_active
+    if was_deactivated:
+        await AlertRepository(session).resolve_all_for_router(
+            router_id=router_record.id,
+            resolved_at=datetime.now(timezone.utc),
+        )
+    await AuditRepository(session).record_event(
+        event_type=(
+            AuditEventType.ROUTER_DEACTIVATED
+            if was_deactivated
+            else AuditEventType.ROUTER_UPDATED
+        ),
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="router",
+        target_id=router_record.id,
+        target_label=router_record.name,
+        details={
+            "changed_fields": changed_fields,
+            "active_before": was_active,
+            "active_after": router_record.is_active,
+        },
+    )
+
     await session.commit()
     await session.refresh(router_record)
 
@@ -288,9 +355,15 @@ async def update_router(
 @router.delete(
     "/{router_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[
+        Depends(require_administrator),
+        Depends(require_csrf_token),
+    ],
 )
 async def deactivate_router(
     router_id: int,
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_administrator)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -308,7 +381,9 @@ async def deactivate_router(
             detail="Router not found.",
         )
 
-    if router_record.is_active:
+    was_active = router_record.is_active
+
+    if was_active:
         await repository.update_router(
             router_record,
             {
@@ -317,5 +392,18 @@ async def deactivate_router(
                 "last_error": None,
             },
         )
+        await AlertRepository(session).resolve_all_for_router(
+            router_id=router_record.id,
+            resolved_at=datetime.now(timezone.utc),
+        )
 
-        await session.commit()
+    await AuditRepository(session).record_event(
+        event_type=AuditEventType.ROUTER_DEACTIVATED,
+        actor=context.user,
+        source_ip=get_request_source_ip(request),
+        target_type="router",
+        target_id=router_record.id,
+        target_label=router_record.name,
+        details={"already_inactive": not was_active},
+    )
+    await session.commit()
