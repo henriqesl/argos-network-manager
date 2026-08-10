@@ -40,8 +40,8 @@ on TCP 8729, a certificate signed by the configured CA with the management IP in
 its SAN, a restricted RouterOS API user and the corresponding firewall rule.
 
 The automated suite cannot replace this network-specific acceptance test. Use
-the onboarding checklist and `scripts/check-runtime.ps1` in the target
-environment.
+the [MikroTik registration checklist](./!_03_MIKROTIK_REGISTRATION.md)
+and `scripts/check-runtime.ps1` in the target environment.
 
 ## Deferred Improvements
 

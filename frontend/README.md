@@ -4,15 +4,10 @@ React dashboard for the ARGOS MikroTik Fleet Manager.
 
 ## Features
 
-* Fleet statistics
-* Router table and search
-* Router registration
-* Router detail panel
-* Router editing
-* Manual polling
-* Router deactivation
-* Responsive navigation
-* Loading and error states
+- Fleet dashboard and router management
+- Historical monitoring charts and WireGuard peer state
+- Operational alerts, settings and administrator audit history
+- PT-BR and English responsive workspace
 
 ## Setup
 
@@ -31,8 +26,11 @@ Copy-Item .env.example .env.local
 Configure the backend:
 
 ```env
-VITE_API_URL=http://127.0.0.1:8000/api
+VITE_API_URL=/api
 ```
+
+Keep `/api` as a same-origin path. Vite proxies it to the local backend so
+session cookies and CSRF protection follow the same model used in production.
 
 Start the development server:
 
@@ -55,3 +53,5 @@ dist/
 ```
 
 Never place credentials or private keys in frontend environment variables.
+See the [daily local execution guide](../docs/eng/!_01_LOCAL_EXECUTION.md)
+for the complete API, poller and frontend startup sequence.

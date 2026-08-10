@@ -86,15 +86,22 @@ Router management services are reached through private WireGuard addresses and s
 argos-network-manager/
 ├── backend/
 ├── frontend/
+├── docs/
+├── scripts/
+├── compose.yaml
 └── README.md
 ```
 
 ## Running the Project
 
+For an already prepared Windows environment, use the
+[PT-BR daily guide](docs/pt-br/!_01_EXECUCAO_LOCAL.md) or the
+[English daily guide](docs/eng/!_01_LOCAL_EXECUTION.md). Each contains
+the three processes, access URLs, device validation and shutdown steps.
+
 ### Docker Compose
 
-Docker Compose is the recommended reproducible runtime. It starts four
-containers with explicit responsibilities:
+Docker Compose is the recommended reproducible runtime:
 
 ```text
 migrate   -> applies database migrations and exits
@@ -113,11 +120,7 @@ cd ..
 ```
 
 Replace `ARGOS_CREDENTIAL_ENCRYPTION_KEY` in `.env` with the generated value.
-Place only the trusted public RouterOS CA certificate at:
-
-```text
-backend/certs/routeros-ca.pem
-```
+Place the trusted public RouterOS CA at `backend/certs/routeros-ca.pem`.
 
 Start the stack:
 
@@ -126,25 +129,14 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Create the first administrator from the trusted API container shell. The
-command prompts for the password and does not accept it as a command-line
-argument:
+Create the first administrator. The command requests the password securely:
 
 ```powershell
 docker compose exec api python -m app.commands.create_admin --username admin --display-name "ARGOS Administrator"
 ```
 
-Production dashboard:
-
-```text
-http://localhost:8080
-```
-
-API health endpoint:
-
-```text
-http://localhost:8000/health
-```
+Open <http://localhost:8080>. API health is available at
+<http://localhost:8000/health>.
 
 Inspect logs and stop the stack without deleting data:
 
@@ -153,18 +145,13 @@ docker compose logs -f api poller
 docker compose down
 ```
 
-The named `argos-data` volume persists SQLite data across container
-recreation. Do not use `docker compose down -v` unless the database is
-intentionally being deleted.
-
-Verify the complete runtime after startup:
+The `argos-data` volume persists SQLite data. Do not run
+`docker compose down -v` unless the database should be deleted. Verify the
+complete runtime after startup:
 
 ```powershell
 .\scripts\check-runtime.ps1 -Username admin
 ```
-
-The runtime check prompts for the account password as a secure string, opens
-an authenticated session, validates the API and poller, and then logs out.
 
 Create a consistent SQLite backup while the stack remains online:
 
@@ -172,88 +159,13 @@ Create a consistent SQLite backup while the stack remains online:
 .\scripts\backup-database.ps1
 ```
 
-Backups are written to the ignored `backups/` directory. The command uses
-SQLite's online backup operation and verifies the generated database before
-copying it out of the container. Copy backups to storage outside the host as
-part of the deployment's retention policy.
+The poller container must be able to route to the private WireGuard management
+network. Docker Desktop may require explicit forwarding from its Linux VM; do
+not expose RouterOS management ports publicly as a workaround.
 
-The poller container must be able to route to the WireGuard management
-network. Validate the RouterOS API-SSL path from inside the container:
-
-```powershell
-docker compose exec poller python -c "import socket; socket.create_connection(('10.3.3.240', 8729), 5).close(); print('RouterOS API-SSL reachable')"
-```
-
-Docker Desktop uses a Linux VM, so a WireGuard route available to the
-Windows host is not automatically guaranteed inside containers. If the
-check fails while the host succeeds, configure forwarding/routing for
-the Docker network rather than exposing RouterOS through a public IP.
-
-### Backend
-
-```powershell
-cd backend
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-python -m alembic upgrade head
-python -m uvicorn app.main:app --reload
-```
-
-In a second backend terminal, run the poller:
-
-```powershell
-python -m app.workers.poller_main
-```
-
-Create the first local administrator once migrations have been applied:
-
-```powershell
-python -m app.commands.create_admin --username admin --display-name "ARGOS Administrator"
-```
-
-Backend:
-
-```text
-http://127.0.0.1:8000
-```
-
-Swagger:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### Frontend
-
-```powershell
-cd frontend
-npm install
-Copy-Item .env.example .env.local
-npm run dev
-```
-
-Frontend:
-
-```text
-http://localhost:5173
-```
-
-The workspace uses URL fragments to preserve the active area and
-supports direct access to `#dashboard`, `#routers`, `#monitoring`, `#alerts`
-and `#settings`. Administrators also receive the protected `#audit` area.
-
-Authentication uses same-origin browser cookies. Vite proxies `/api` to the
-local backend, so the frontend and API must both be running for login and CSRF
-protection to work during development. See
-[Authentication and Access Control](docs/AUTHENTICATION.md) for the role matrix
-and production security requirements.
-
-Alert detection runs transactionally with polling persistence. See
-[Operational Alerts](docs/ALERTS.md) for lifecycle, thresholds and access.
-
-Historical metrics and safe peer data are documented in
-[Observability](docs/OBSERVABILITY.md). External alert delivery is documented in
-[Alert Webhooks](docs/WEBHOOKS.md).
+See the [documentation index](docs/README.md) for initial setup, MikroTik
+registration, security, alerts, metrics and troubleshooting in PT-BR and
+English.
 
 ## Tests
 
@@ -292,21 +204,14 @@ the Compose model and builds the production images.
 
 ## Current Status
 
-* MVP scope completed
-* Backend MVP completed
-* Frontend MVP completed
-* Standalone polling and production container runtime completed
-* Authentication and role-based authorization completed
-* Operational audit logging completed
-* Operational alerting completed
-* Certificate and RouterOS compliance alerts completed
-* Historical metrics and WireGuard peer telemetry completed
-* Signed alert webhook delivery completed
-* Desktop and mobile browser journeys included in CI
+The MVP and its observability suite are complete, including authenticated fleet
+management, standalone polling, audit history, operational alerts, historical
+metrics, safe WireGuard telemetry and signed webhook delivery. Desktop and
+mobile browser journeys run in CI.
 
 ARGOS is currently intended for private management networks. Public deployment
-requires HTTPS and the production controls documented in the authentication
-guide.
+requires HTTPS and the controls in the
+[authentication guide](docs/eng/10_AUTHENTICATION.md).
 
-See [MVP Completion](docs/MVP.md) for the acceptance boundary and explicitly
-deferred product improvements.
+See [Project Scope](docs/eng/90_PROJECT_SCOPE.md) for the acceptance
+boundary and explicitly deferred improvements.

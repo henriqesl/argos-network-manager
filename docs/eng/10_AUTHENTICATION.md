@@ -94,5 +94,5 @@ reset or deactivate the inaccessible accounts. The bootstrap command refuses
 to overwrite an existing username.
 
 Security and operational events are available to administrators in the Audit
-area. See [Audit History](./AUDIT.md). Integration with an external identity
+area. See [Audit History](./13_AUDIT.md). Integration with an external identity
 provider remains future work.

@@ -51,6 +51,42 @@ same router and alert type.
 access and a valid CSRF token. Successful acknowledgement is written to the
 immutable audit history as `alert_acknowledged`.
 
-Alert opening and resolution can be delivered through the persistent,
-HMAC-signed webhook outbox documented in [Alert Webhooks](WEBHOOKS.md). Email
-and messaging-specific channels remain future integrations.
+## Webhook Delivery
+
+ARGOS can send alert opening and resolution events to one HTTPS webhook. A
+persistent outbox keeps receiver failures from rolling back router state or
+blocking the polling transaction.
+
+Delivery is disabled when `ALERT_WEBHOOK_URL` is empty. Enable it in both the
+API and poller environments:
+
+```text
+ALERT_WEBHOOK_URL=https://alerts.example.com/hooks/argos
+ALERT_WEBHOOK_SECRET=replace-with-a-long-random-secret
+```
+
+Production URLs must use HTTPS. Plain HTTP is accepted only for localhost in a
+development or test environment. The poller delivers the event; the API writes
+the outbox record in the alert transition transaction.
+
+Requests use `POST`, `Content-Type: application/json` and these headers:
+
+```text
+X-ARGOS-Delivery-ID: 42
+X-ARGOS-Signature: sha256=<hex digest>
+```
+
+The signature is the HMAC-SHA256 of the exact body using
+`ALERT_WEBHOOK_SECRET`. Receivers should verify it before parsing the payload
+and use the delivery ID as an idempotency key. The body contains `event`
+(`alert.opened` or `alert.resolved`), `occurred_at` and a non-sensitive alert.
+It never contains credentials, management addresses, WireGuard keys or
+endpoints.
+
+Failures use bounded exponential backoff. After
+`ALERT_WEBHOOK_MAX_ATTEMPTS`, the record becomes `dead`; any `2xx` response
+marks it as `delivered`. Timeout, batch size and worker interval use
+`ALERT_WEBHOOK_TIMEOUT_SECONDS`, `ALERT_WEBHOOK_BATCH_SIZE` and
+`ALERT_WEBHOOK_TICK_SECONDS`.
+
+Email and messaging-specific channels remain future integrations.

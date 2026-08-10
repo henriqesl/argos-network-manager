@@ -64,10 +64,10 @@ The CA private key must remain on the CHR.
 
 ## 4. Configure the backend
 
-Copy the CA to:
+Copy the public CA and rename it to the default backend path:
 
 ```text
-backend/certs/argos-ca.crt
+backend/certs/routeros-ca.pem
 ```
 
 In `backend/.env`:
@@ -75,7 +75,7 @@ In `backend/.env`:
 ```env
 MANAGEMENT_NETWORKS=10.3.3.0/24
 ALLOWED_ROUTER_API_PORTS=8729
-ROUTEROS_CA_FILE=certs/argos-ca.crt
+ROUTEROS_CA_FILE=certs/routeros-ca.pem
 POLLING_ENABLED=true
 ```
 
@@ -89,28 +89,23 @@ Do not replace this key after credentials have been stored.
 
 ## 5. Backups
 
-In `.gitignore`:
-
-```gitignore
-backups/
-*.db
-*.db-shm
-*.db-wal
-.env
-.env.*
-```
-
-Create backups:
+With Docker Compose running, create an online backup from the repository root:
 
 ```powershell
-cd backend
-New-Item backups -ItemType Directory -Force
-
-Copy-Item .\argos.db `
-  ".\backups\argos-$(Get-Date -Format 'yyyyMMdd-HHmmss').db"
-
-Copy-Item .\.env `
-  ".\backups\env-$(Get-Date -Format 'yyyyMMdd-HHmmss').backup"
+.\scripts\backup-database.ps1
 ```
 
-Start the backend from the `backend` directory and use only one worker while polling remains integrated into FastAPI.
+For local development, stop the API and poller before copying SQLite:
+
+```powershell
+New-Item .\backups -ItemType Directory -Force
+Copy-Item .\backend\argos.db `
+  ".\backups\argos-$(Get-Date -Format 'yyyyMMdd-HHmmss').db"
+```
+
+The existing `.gitignore` excludes databases, `.env`, local certificates and
+`backups/`. Store a copy of `backend/.env` in separate secure storage; the
+database and encryption key are both required to recover stored credentials.
+
+Start the API and the standalone poller from the `backend` directory. Use the
+[daily execution guide](./!_01_LOCAL_EXECUTION.md) after this initial setup.

@@ -196,7 +196,7 @@ import socket
 import ssl
 
 host = "10.3.3.X"
-context = ssl.create_default_context(cafile="certs/argos-ca.crt")
+context = ssl.create_default_context(cafile="certs/routeros-ca.pem")
 
 with socket.create_connection((host, 8729), timeout=10) as connection:
     with context.wrap_socket(connection, server_hostname=host) as tls:
