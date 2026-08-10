@@ -40,11 +40,16 @@ export const messages = {
     "dashboard.healthTitle": "Saúde da frota",
     "dashboard.healthDescription":
       "Distribuição atual dos dispositivos ativos.",
+    "dashboard.availability": "Disponibilidade atual",
+    "dashboard.operational": "Operação normal",
+    "dashboard.degraded": "Atenção necessária",
+    "dashboard.noDevices": "Aguardando dispositivos",
     "dashboard.attentionTitle": "Requer atenção",
     "dashboard.attentionDescription":
       "Roteadores offline, com erro ou CPU elevada.",
     "dashboard.noAttention":
       "Nenhum roteador requer atenção agora.",
+    "dashboard.allClear": "Tudo funcionando",
     "dashboard.viewRouters": "Ver todos os roteadores",
 
     "pages.routers.eyebrow": "Inventário",
@@ -332,11 +337,16 @@ export const messages = {
     "dashboard.healthTitle": "Fleet health",
     "dashboard.healthDescription":
       "Current distribution of active devices.",
+    "dashboard.availability": "Current availability",
+    "dashboard.operational": "Normal operation",
+    "dashboard.degraded": "Attention required",
+    "dashboard.noDevices": "Waiting for devices",
     "dashboard.attentionTitle": "Needs attention",
     "dashboard.attentionDescription":
       "Routers that are offline, reporting errors or high CPU.",
     "dashboard.noAttention":
       "No routers need attention right now.",
+    "dashboard.allClear": "All systems operational",
     "dashboard.viewRouters": "View all routers",
 
     "pages.routers.eyebrow": "Inventory",

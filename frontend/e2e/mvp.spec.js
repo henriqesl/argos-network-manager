@@ -37,6 +37,26 @@ test("rejects invalid credentials and accepts an administrator", async ({ page }
 });
 
 
+test("supports a fixed TV dashboard without overflow", async (
+  { page, isMobile },
+) => {
+  test.skip(isMobile, "TV mode is available on large screens.");
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Ativar modo TV" }).click();
+  await expect(page.getByRole("button", { name: "Sair do modo TV" }))
+    .toBeVisible();
+  await expect(page.getByText("Disponibilidade atual")).toBeVisible();
+
+  const hasHorizontalOverflow = await page.evaluate(() => (
+    document.documentElement.scrollWidth > window.innerWidth
+  ));
+  expect(hasHorizontalOverflow).toBe(false);
+
+  await page.getByRole("button", { name: "Sair do modo TV" }).click();
+});
+
+
 test("navigates protected operations without horizontal overflow", async (
   { page, isMobile },
   testInfo,

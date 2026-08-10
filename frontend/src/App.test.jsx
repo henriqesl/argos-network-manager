@@ -132,6 +132,7 @@ function renderApp() {
 describe("operations workspace", () => {
   beforeEach(() => {
     window.location.hash = "";
+    window.localStorage.removeItem("argos-tv-mode");
     refresh.mockClear();
     monitoringService.triggerPolling.mockReset();
     authState.user.role = "operator";
@@ -194,6 +195,31 @@ describe("operations workspace", () => {
     expect(localStorage.getItem(
       "argos-refresh-interval-seconds",
     )).toBe("30");
+  });
+
+  it("switches the dashboard into a focused TV layout", () => {
+    renderApp();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Ativar modo TV",
+    }));
+
+    expect(screen.getByRole("button", {
+      name: "Sair do modo TV",
+    })).toBeInTheDocument();
+    expect(localStorage.getItem("argos-tv-mode")).toBe("true");
+    expect(screen.queryByRole("button", {
+      name: "Roteadores",
+    })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Sair do modo TV",
+    }));
+
+    expect(screen.getByRole("button", {
+      name: "Roteadores",
+    })).toBeInTheDocument();
+    expect(localStorage.getItem("argos-tv-mode")).toBeNull();
   });
 
   it("filters router inventory and reveals disabled records", () => {

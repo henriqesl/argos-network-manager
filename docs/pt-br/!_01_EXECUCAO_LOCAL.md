@@ -47,6 +47,13 @@ Use o usuário `admin` e a senha definida na criação da conta. O ARGOS não po
 senha padrão e não consegue exibir a senha existente, pois armazena somente seu
 hash.
 
+## Exibir em uma TV
+
+No dashboard, clique no botão **Ativar modo TV** no cabeçalho. O ARGOS tenta
+abrir o navegador em tela cheia, remove a navegação, amplia os indicadores e
+mantém esse layout após recarregar a página. Use `Esc` ou **Sair do modo TV**
+para retornar ao workspace.
+
 ## Validar um MikroTik
 
 1. Confirme que dashboard, API e poller estão disponíveis.

@@ -7,7 +7,9 @@ import {
   LayoutDashboard,
   LoaderCircle,
   LogOut,
+  Maximize2,
   Menu,
+  Minimize2,
   RefreshCw,
   Router,
   ScrollText,
@@ -222,6 +224,7 @@ function Sidebar({
 
 function Header({
   activeSection,
+  onEnterTvMode,
   onOpenMonitoring,
   onOpenNavigation,
   onLogout,
@@ -240,6 +243,24 @@ function Header({
   return (
     <header className="flex min-h-20 items-center justify-between border-b border-white/5 px-4 sm:px-5 md:px-8">
       <div className="flex items-center gap-3">
+        <button
+          type="button"
+          aria-label={localize(
+            language,
+            "Ativar modo TV",
+            "Enter TV mode",
+          )}
+          title={localize(
+            language,
+            "Ativar modo TV",
+            "Enter TV mode",
+          )}
+          onClick={onEnterTvMode}
+          className="hidden size-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 transition hover:border-emerald-400/30 hover:text-emerald-300 lg:flex"
+        >
+          <Maximize2 className="size-4" />
+        </button>
+
         <button
           type="button"
           aria-label={localize(
@@ -344,6 +365,77 @@ function Header({
 }
 
 
+function TvHeader({ onExitTvMode, user }) {
+  const {
+    language,
+    locale,
+    t,
+  } = useI18n();
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 1_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <header className="grid min-h-24 grid-cols-[1fr_auto_1fr] items-center border-b border-white/[0.07] px-8">
+      <Brand />
+
+      <div className="text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-400">
+          {t("dashboard.eyebrow")}
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold text-white">
+          {t("dashboard.title")}
+        </h1>
+      </div>
+
+      <div className="flex items-center justify-end gap-5">
+        <div className="text-right">
+          <p className="text-2xl font-semibold tabular-nums text-white">
+            {now.toLocaleTimeString(locale, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {now.toLocaleDateString(locale, {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })}
+            {" · "}
+            {user.display_name}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          aria-label={localize(
+            language,
+            "Sair do modo TV",
+            "Exit TV mode",
+          )}
+          title={localize(
+            language,
+            "Sair do modo TV",
+            "Exit TV mode",
+          )}
+          onClick={onExitTvMode}
+          className="flex size-11 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 transition hover:border-white/20 hover:text-white"
+        >
+          <Minimize2 className="size-5" />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+
 function ErrorBanner({ error }) {
   const { language } = useI18n();
 
@@ -375,6 +467,7 @@ function ErrorBanner({ error }) {
 
 function WorkerBanner({
   isRefreshing,
+  isTvMode = false,
   lastUpdatedAt,
   monitoringStatus,
   onRefresh,
@@ -450,20 +543,22 @@ function WorkerBanner({
             : t("dashboard.waiting")}
         </span>
 
-        <button
-          type="button"
-          disabled={isRefreshing}
-          onClick={onRefresh}
-          title={t("dashboard.refresh")}
-          className="flex size-8 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition hover:border-white/20 hover:text-white disabled:opacity-50"
-        >
-          <RefreshCw
-            className={[
-              "size-3.5",
-              isRefreshing ? "animate-spin" : "",
-            ].join(" ")}
-          />
-        </button>
+        {!isTvMode && (
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={onRefresh}
+            title={t("dashboard.refresh")}
+            className="flex size-8 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition hover:border-white/20 hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw
+              className={[
+                "size-3.5",
+                isRefreshing ? "animate-spin" : "",
+              ].join(" ")}
+            />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -486,6 +581,10 @@ function OperationsWorkspace({ user, onLogout }) {
     useState("all");
   const [showInactive, setShowInactive] =
     useState(false);
+  const [isTvMode, setIsTvMode] =
+    useState(() => (
+      window.localStorage.getItem("argos-tv-mode") === "true"
+    ));
 
   const [
     isMobileNavigationOpen,
@@ -574,6 +673,63 @@ function OperationsWorkspace({ user, onLogout }) {
     }
   }, [activeSection, canManageRouters, navigate]);
 
+  useEffect(() => {
+    if (!isTvMode) {
+      return undefined;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setIsTvMode(false);
+      }
+    }
+
+    function handleFullscreenChange() {
+      if (!document.fullscreenElement) {
+        setIsTvMode(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener(
+      "fullscreenchange",
+      handleFullscreenChange,
+    );
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener(
+        "fullscreenchange",
+        handleFullscreenChange,
+      );
+    };
+  }, [isTvMode]);
+
+  useEffect(() => {
+    if (isTvMode) {
+      window.localStorage.setItem("argos-tv-mode", "true");
+    } else {
+      window.localStorage.removeItem("argos-tv-mode");
+    }
+  }, [isTvMode]);
+
+  function enterTvMode() {
+    navigate("dashboard");
+    setIsTvMode(true);
+
+    document.documentElement.requestFullscreen?.().catch(() => {
+      // The dashboard layout still works when browser fullscreen is blocked.
+    });
+  }
+
+  function exitTvMode() {
+    setIsTvMode(false);
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
   const statisticCards = [
     {
       label: t("statistics.total"),
@@ -581,6 +737,7 @@ function OperationsWorkspace({ user, onLogout }) {
       description:
         t("statistics.totalDescription"),
       icon: Server,
+      tone: "neutral",
     },
     {
       label: t("statistics.online"),
@@ -588,6 +745,7 @@ function OperationsWorkspace({ user, onLogout }) {
       description:
         t("statistics.onlineDescription"),
       icon: Wifi,
+      tone: "positive",
     },
     {
       label: t("statistics.offline"),
@@ -595,6 +753,7 @@ function OperationsWorkspace({ user, onLogout }) {
       description:
         t("statistics.offlineDescription"),
       icon: WifiOff,
+      tone: "critical",
     },
     {
       label: t("statistics.cpuAlerts"),
@@ -602,34 +761,52 @@ function OperationsWorkspace({ user, onLogout }) {
       description:
         t("statistics.cpuAlertsDescription"),
       icon: CircleAlert,
+      tone: "warning",
     },
   ];
 
   return (
     <div className="min-h-screen lg:flex">
-      <Sidebar
-        activeSection={activeSection}
-        canViewAudit={canManageRouters}
-        onNavigate={navigate}
-      />
+      {!isTvMode && (
+        <Sidebar
+          activeSection={activeSection}
+          canViewAudit={canManageRouters}
+          onNavigate={navigate}
+        />
+      )}
 
       <div className="min-w-0 flex-1">
-        <Header
-          activeSection={activeSection}
-          onOpenMonitoring={() => {
-            navigate("monitoring");
-          }}
-          onOpenNavigation={() => {
-            setIsMobileNavigationOpen(true);
-          }}
-          onLogout={onLogout}
-          user={user}
-        />
+        {isTvMode ? (
+          <TvHeader
+            onExitTvMode={exitTvMode}
+            user={user}
+          />
+        ) : (
+          <Header
+            activeSection={activeSection}
+            onEnterTvMode={enterTvMode}
+            onOpenMonitoring={() => {
+              navigate("monitoring");
+            }}
+            onOpenNavigation={() => {
+              setIsMobileNavigationOpen(true);
+            }}
+            onLogout={onLogout}
+            user={user}
+          />
+        )}
 
-        <main className="px-5 py-6 md:px-8 md:py-8">
-          <div className="mx-auto max-w-7xl">
+        <main className={isTvMode
+          ? "px-8 py-6"
+          : "px-5 py-6 md:px-8 md:py-8"}
+        >
+          <div className={isTvMode
+            ? "mx-auto max-w-[1800px]"
+            : "mx-auto max-w-[1600px]"}
+          >
             <WorkerBanner
               isRefreshing={isRefreshing}
+              isTvMode={isTvMode}
               lastUpdatedAt={lastUpdatedAt}
               monitoringStatus={monitoringStatus}
               onRefresh={() => {
@@ -647,6 +824,7 @@ function OperationsWorkspace({ user, onLogout }) {
                   setSelectedRouterId(routerId);
                 }}
                 routers={routers}
+                isTvMode={isTvMode}
                 statisticCards={statisticCards}
                 statistics={statistics}
               />

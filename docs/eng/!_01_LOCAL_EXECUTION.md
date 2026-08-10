@@ -47,6 +47,13 @@ Use the `admin` username and the password chosen when the account was created.
 ARGOS has no default password and cannot display an existing password because
 only its hash is stored.
 
+## Display on a TV
+
+Click **Enter TV mode** in the dashboard header. ARGOS requests browser
+fullscreen, removes navigation, enlarges operational indicators and preserves
+the layout after a page reload. Press `Esc` or **Exit TV mode** to return to the
+workspace.
+
 ## Validate a MikroTik
 
 1. Confirm that the dashboard, API and poller are available.
